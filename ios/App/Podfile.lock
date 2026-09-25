@@ -9,8 +9,6 @@ PODS:
     - Capacitor
   - CapacitorCommunityAppleSignIn (6.0.0):
     - Capacitor
-  - CapacitorCommunityBackgroundGeolocation (1.2.26):
-    - Capacitor
   - CapacitorCommunityCameraPreview (6.0.1):
     - Capacitor
   - CapacitorCommunityContacts (6.1.1):
@@ -107,7 +105,6 @@ DEPENDENCIES:
   - "CapacitorBrowser (from `../../node_modules/@capacitor/browser`)"
   - "CapacitorCamera (from `../../node_modules/@capacitor/camera`)"
   - "CapacitorCommunityAppleSignIn (from `../../node_modules/@capacitor-community/apple-sign-in`)"
-  - "CapacitorCommunityBackgroundGeolocation (from `../../node_modules/@capacitor-community/background-geolocation`)"
   - "CapacitorCommunityCameraPreview (from `../../node_modules/@capacitor-community/camera-preview`)"
   - "CapacitorCommunityContacts (from `../../node_modules/@capacitor-community/contacts`)"
   - "CapacitorCordova (from `../../node_modules/@capacitor/ios`)"
@@ -148,8 +145,6 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/camera"
   CapacitorCommunityAppleSignIn:
     :path: "../../node_modules/@capacitor-community/apple-sign-in"
-  CapacitorCommunityBackgroundGeolocation:
-    :path: "../../node_modules/@capacitor-community/background-geolocation"
   CapacitorCommunityCameraPreview:
     :path: "../../node_modules/@capacitor-community/camera-preview"
   CapacitorCommunityContacts:
@@ -185,7 +180,6 @@ SPEC CHECKSUMS:
   CapacitorBrowser: 825163a1d6adce944ac7b9e3cab101146b5a9df8
   CapacitorCamera: 5ba135b0cb55a788758139fa2404d726bf60f0f3
   CapacitorCommunityAppleSignIn: c9c2541ee7580618055a91b3516c3f0313fe2544
-  CapacitorCommunityBackgroundGeolocation: 750523ec6dd1cc94cf4e2bf7787605106753f73c
   CapacitorCommunityCameraPreview: 56f8ea051d2e7625ee1a561cc50ea451b4ee485c
   CapacitorCommunityContacts: 9cde99c2cd212f6594677aae542436e2174c4ef2
   CapacitorCordova: 8d93e14982f440181be7304aa9559ca631d77fff
@@ -212,6 +206,6 @@ SPEC CHECKSUMS:
   TransistorsoftCapacitorBackgroundFetch: 224e3bc0456d2a8f09fe283c540df00066645abb
   TransistorsoftCapacitorBackgroundGeolocation: 719a473d930c8e459bd19c39238fd0be8090073f
 
-PODFILE CHECKSUM: 5710b2f7b0bdeece93784d55f5da320156876d51
+PODFILE CHECKSUM: 1b65aad6ad70548ba8311df769a0ac1233f12b10
 
 COCOAPODS: 1.16.2

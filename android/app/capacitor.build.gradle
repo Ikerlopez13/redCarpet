@@ -10,7 +10,6 @@ android {
 apply from: "../capacitor-cordova-android-plugins/cordova.variables.gradle"
 dependencies {
     implementation project(':capacitor-community-apple-sign-in')
-    implementation project(':capacitor-community-background-geolocation')
     implementation project(':capacitor-community-camera-preview')
     implementation project(':capacitor-community-contacts')
     implementation project(':capacitor-firebase-messaging')
@@ -25,6 +24,8 @@ dependencies {
     implementation project(':capacitor-push-notifications')
     implementation project(':capacitor-splash-screen')
     implementation project(':capacitor-status-bar')
+    implementation project(':transistorsoft-capacitor-background-fetch')
+    implementation project(':transistorsoft-capacitor-background-geolocation')
     implementation project(':capacitor-voice-recorder')
 
 }

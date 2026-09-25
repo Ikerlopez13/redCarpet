@@ -1,20 +1,11 @@
 import { supabase } from './supabaseClient';
 import type { Location, DangerZone } from './database.types';
 import { Geolocation } from '@capacitor/geolocation';
-import { Capacitor, registerPlugin } from '@capacitor/core';
-
-const BackgroundGeolocation = registerPlugin<any>('BackgroundGeolocation');
+import { Capacitor } from '@capacitor/core';
+import type { NativeTrackingHandle } from './nativeBackgroundLocation';
 
 let watchId: string | null = null;
-let bgWatcherId: string | null = null;
 let realtimeSubscription: ReturnType<typeof supabase.channel> | null = null;
-let _timeFallbackInterval: ReturnType<typeof setInterval> | null = null;
-let _lastUpdateMs = 0;
-
-// Minimum movement before writing a new location row.
-const DISTANCE_THRESHOLD_M = 75;
-// Max time between forced updates even when stationary.
-const TIME_THRESHOLD_MS = 45_000;
 
 /**
  * Update current user's location
@@ -146,7 +137,6 @@ export async function startLocationTracking(
     }
 
     const processPosition = async (position: any) => {
-        _lastUpdateMs = Date.now();
         const result = await updateLocation(userId, position);
         if (result.error) console.warn('[Location] Error subiendo posición:', result.error);
         if (safeZones.length > 0) {
@@ -164,109 +154,38 @@ export async function startLocationTracking(
         console.error('Initial location error:', error);
     }
 
-    // iOS: subida HTTP NATIVA (Transistor) → sigue reportando con la app cerrada.
-    // Si la init falla por lo que sea, caemos al plugin community de abajo.
-    if (Capacitor.getPlatform() === 'ios') {
-        const { startIOSNativeTracking } = await import('./iosBackgroundLocation');
-        const handle = await startIOSNativeTracking(userId, (position) => {
-            _lastUpdateMs = Date.now();
-            onUpdate?.(position);
+    // iOS y Android nativos: Transistor sube por HTTP NATIVO → sigue reportando con
+    // la app cerrada / el móvil reiniciado. El chequeo de geofences se hace aquí
+    // cuando la app está abierta; con la app cerrada, la ubicación se persiste en
+    // `locations` (vía Edge Function) y el geofence lo evalúa el backend.
+    if (Capacitor.isNativePlatform()) {
+        const { startNativeTracking } = await import('./nativeBackgroundLocation');
+        const handle: NativeTrackingHandle | null = await startNativeTracking(userId, (position) => {
             if (safeZones.length > 0) {
                 checkGeofence(userId, position.coords.latitude, position.coords.longitude, safeZones)
                     .catch(console.error);
             }
+            onUpdate?.(position);
         });
         if (handle) {
             return { stop: async () => { await handle.stop(); } };
         }
-        console.warn('[Location] iOS nativo no disponible, usando plugin community.');
+        // Si Transistor no arrancó (permiso denegado, etc.), al menos seguimos en
+        // primer plano con el watcher estándar de Capacitor.
+        console.warn('[Location] Tracking nativo no disponible, usando watchPosition (solo primer plano).');
     }
 
-    if (Capacitor.isNativePlatform()) {
-        // Use BackgroundGeolocation — continues firing when app is backgrounded with "Always" permission
-        try {
-            bgWatcherId = await BackgroundGeolocation.addWatcher(
-                {
-                    backgroundMessage: 'RedCarpet está rastreando tu ubicación para tu seguridad.',
-                    backgroundTitle: 'RedCarpet activo',
-                    // requestPermissions:true + backgroundMessage → el plugin pide
-                    // la autorización "Siempre" (Always) en iOS, imprescindible para
-                    // que el 2º plano no se corte al bloquear el móvil. Antes estaba
-                    // en false y solo se tenía "Mientras se usa" → segundo plano muerto.
-                    requestPermissions: true,
-                    stale: false,
-                    distanceFilter: DISTANCE_THRESHOLD_M,
-                },
-                (position: any, error: any) => {
-                    if (error) {
-                        console.error('[BG Location] error:', error);
-                        return;
-                    }
-                    if (position) {
-                        // BackgroundGeolocation returns flat fields, convert to Capacitor format
-                        const capacitorPosition = {
-                            coords: {
-                                latitude: position.latitude,
-                                longitude: position.longitude,
-                                accuracy: position.accuracy,
-                                altitude: position.altitude ?? null,
-                                altitudeAccuracy: null,
-                                heading: position.bearing ?? null,
-                                speed: position.speed ?? null,
-                            },
-                            timestamp: position.time ?? Date.now(),
-                        };
-                        processPosition(capacitorPosition).catch(console.error);
-                    }
-                }
-            );
-
-            // Time-based fallback: push a heartbeat if user hasn't moved enough
-            // to trigger the distanceFilter within TIME_THRESHOLD_MS.
-            _timeFallbackInterval = setInterval(async () => {
-                if (Date.now() - _lastUpdateMs >= TIME_THRESHOLD_MS) {
-                    try {
-                        const pos = await Geolocation.getCurrentPosition({
-                            enableHighAccuracy: false,
-                            timeout: 5_000,
-                            maximumAge: TIME_THRESHOLD_MS,
-                        });
-                        await processPosition(pos);
-                    } catch { /* ignore — next tick will retry */ }
-                }
-            }, TIME_THRESHOLD_MS);
-        } catch (err) {
-            // Fallback: standard watchPosition (foreground only)
-            console.warn('[Location] BackgroundGeolocation failed, falling back to watchPosition:', err);
-            watchId = await Geolocation.watchPosition(
-                { enableHighAccuracy: true, timeout: 10000, maximumAge: intervalMs },
-                (position, error) => {
-                    if (error) { console.error('Location watch error:', error); return; }
-                    if (position) processPosition(position).catch(console.error);
-                }
-            );
+    // Web / fallback: watchPosition estándar (solo funciona en primer plano).
+    watchId = await Geolocation.watchPosition(
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: intervalMs },
+        (position, error) => {
+            if (error) { console.error('Location watch error:', error); return; }
+            if (position) processPosition(position).catch(console.error);
         }
-    } else {
-        // Web: standard watchPosition
-        watchId = await Geolocation.watchPosition(
-            { enableHighAccuracy: true, timeout: 10000, maximumAge: intervalMs },
-            (position, error) => {
-                if (error) { console.error('Location watch error:', error); return; }
-                if (position) processPosition(position).catch(console.error);
-            }
-        );
-    }
+    );
 
     return {
         stop: async () => {
-            if (_timeFallbackInterval !== null) {
-                clearInterval(_timeFallbackInterval);
-                _timeFallbackInterval = null;
-            }
-            if (bgWatcherId !== null) {
-                await BackgroundGeolocation.removeWatcher({ id: bgWatcherId }).catch(console.error);
-                bgWatcherId = null;
-            }
             if (watchId !== null) {
                 await Geolocation.clearWatch({ id: watchId });
                 watchId = null;

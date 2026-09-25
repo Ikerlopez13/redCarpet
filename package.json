@@ -15,11 +15,10 @@
     "sync": "npx cap sync ios",
     "open": "npx cap open ios",
     "dev:ios": "npm run build && npm run sync && npm run open",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package && node scripts/fix-transistor-android.mjs"
   },
   "dependencies": {
     "@capacitor-community/apple-sign-in": "^6.0.0",
-    "@capacitor-community/background-geolocation": "^1.2.26",
     "@capacitor-community/camera-preview": "^6.0.1",
     "@capacitor-community/contacts": "^6.1.1",
     "@capacitor-firebase/messaging": "^6.2.2",

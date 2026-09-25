@@ -17,6 +17,8 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		A1B2C3D40000000000000002 /* LocationAuthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000001 /* LocationAuthPlugin.swift */; };
+		DC2000000000000000000002 /* DualCameraSOSPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC2000000000000000000001 /* DualCameraSOSPlugin.swift */; };
+		DC2000000000000000000004 /* RedCarpetBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC2000000000000000000003 /* RedCarpetBridgeViewController.swift */; };
 		EA08AD092FB875840085A267 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EA08AD082FB875840085A267 /* StoreKit.framework */; };
 		EAB809F92FCCC7C2001E59FA /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EAB809F82FCCC7C1001E59FA /* WidgetKit.framework */; };
 		EAB809FB2FCCC7C2001E59FA /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EAB809FA2FCCC7C2001E59FA /* SwiftUI.framework */; };
@@ -62,6 +64,8 @@
 		9984AFEC37F28FE903742370 /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		A1B2C3D40000000000000001 /* LocationAuthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationAuthPlugin.swift; sourceTree = "<group>"; };
 		CB4FC1AE557485AE1AA0E94F /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
+		DC2000000000000000000001 /* DualCameraSOSPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DualCameraSOSPlugin.swift; sourceTree = "<group>"; };
+		DC2000000000000000000003 /* RedCarpetBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RedCarpetBridgeViewController.swift; sourceTree = "<group>"; };
 		EA08AD082FB875840085A267 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		EA409E0E2F7EE0200054B55C /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		EAB809F72FCCC7C1001E59FA /* SOSWidgetExtensionExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SOSWidgetExtensionExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -143,6 +147,8 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				A1B2C3D40000000000000001 /* LocationAuthPlugin.swift */,
+				DC2000000000000000000001 /* DualCameraSOSPlugin.swift */,
+				DC2000000000000000000003 /* RedCarpetBridgeViewController.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -314,7 +320,6 @@
 				"${BUILT_PRODUCTS_DIR}/CapacitorBrowser/CapacitorBrowser.framework",
 				"${BUILT_PRODUCTS_DIR}/CapacitorCamera/CapacitorCamera.framework",
 				"${BUILT_PRODUCTS_DIR}/CapacitorCommunityAppleSignIn/CapacitorCommunityAppleSignIn.framework",
-				"${BUILT_PRODUCTS_DIR}/CapacitorCommunityBackgroundGeolocation/CapacitorCommunityBackgroundGeolocation.framework",
 				"${BUILT_PRODUCTS_DIR}/CapacitorCommunityCameraPreview/CapacitorCommunityCameraPreview.framework",
 				"${BUILT_PRODUCTS_DIR}/CapacitorCommunityContacts/CapacitorCommunityContacts.framework",
 				"${BUILT_PRODUCTS_DIR}/CapacitorCordova/Cordova.framework",
@@ -345,7 +350,6 @@
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CapacitorBrowser.framework",
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CapacitorCamera.framework",
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CapacitorCommunityAppleSignIn.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CapacitorCommunityBackgroundGeolocation.framework",
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CapacitorCommunityCameraPreview.framework",
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CapacitorCommunityContacts.framework",
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Cordova.framework",
@@ -405,6 +409,8 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				A1B2C3D40000000000000002 /* LocationAuthPlugin.swift in Sources */,
+				DC2000000000000000000002 /* DualCameraSOSPlugin.swift in Sources */,
+				DC2000000000000000000004 /* RedCarpetBridgeViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -561,7 +567,7 @@
 				CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION = YES;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = 7W52U2SRVA;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16;
@@ -569,7 +575,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 29;
+				MARKETING_VERSION = 30;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.vibecode.redcarpet;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -587,7 +593,7 @@
 				CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION = YES;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = 7W52U2SRVA;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16;
@@ -595,7 +601,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 29;
+				MARKETING_VERSION = 30;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vibecode.redcarpet;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -616,7 +622,7 @@
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = 7W52U2SRVA;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
@@ -631,7 +637,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 29;
+				MARKETING_VERSION = 30;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vibecode.redcarpet.SOSWidgetExtension;
@@ -659,7 +665,7 @@
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = 7W52U2SRVA;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
@@ -674,7 +680,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 29;
+				MARKETING_VERSION = 30;
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vibecode.redcarpet.SOSWidgetExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";

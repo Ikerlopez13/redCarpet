@@ -34,6 +34,15 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Licencia de @transistorsoft/capacitor-background-geolocation (Android).
+             OBLIGATORIA para builds RELEASE (en DEBUG funciona sin ella).
+             Cómprala/genérala en:
+             https://www.transistorsoft.com/shop/products/capacitor-background-geolocation
+             y pega la key dentro de android:value. -->
+        <meta-data
+            android:name="com.transistorsoft.locationmanager.license"
+            android:value="PEGA_AQUI_TU_LICENCIA_ANDROID" />
+
         <!-- SOS Widget Provider -->
         <receiver android:name=".SOSWidgetProvider" android:exported="true">
             <intent-filter>
