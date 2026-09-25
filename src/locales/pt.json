@@ -290,7 +290,8 @@
     },
     "72h": {
       "title": "Passe 72h",
-      "subtitle": "Ative-o quando mais precisar."
+      "subtitle": "Ative-o quando mais precisar.",
+      "promo": "Passe temporário, tranquilidade total."
     },
     "family": {
       "title": "Plano Familiar",
@@ -330,7 +331,6 @@
     "feature_safe_route_desc": "Análise e visibilidade inteligentes de rotas.",
     "feature_predictive_ai_title": "IA de conforto",
     "feature_predictive_ai_desc": "Sugestões proativas baseadas em iluminação e rotas.",
-    "72h.promo": "Passe temporário, tranquilidade total.",
     "restore_purchases": "Restaurar Compras",
     "legal": {
       "title": "Informações Legais",
@@ -418,7 +418,7 @@
     "driving": "carro",
     "family_journeys": "Jornadas em família",
     "saved_destinations": "Destinos salvos",
-    "safe_route": "Rota mais segura",
+    "safe_route": "Rota Inteligente",
     "balanced_route": "Equilibrado",
     "fast_route": "Mais rápido",
     "caution": "Cuidado",
@@ -885,6 +885,9 @@
   "sub": {
     "err_no_active": "Não foi encontrada nenhuma subscrição ativa. Verifica o teu email de confirmação.",
     "close": "Fechar Premium",
+    "route_limit_eyebrow": "A TUA PRÓXIMA ROTA",
+    "route_limit_title": "Aproveitaste ao máximo as tuas rotas gratuitas",
+    "route_limit_desc": "Escolhe o plano ideal para ti e continua a navegar com proteção e rotas ilimitadas.",
     "includes": "Inclui",
     "options": "Opções",
     "price": "Preço",

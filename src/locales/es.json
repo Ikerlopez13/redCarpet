@@ -290,7 +290,8 @@
     },
     "72h": {
       "title": "Pase 72h",
-      "subtitle": "Ideal para escapadas, viajes de negocios y grandes festivales."
+      "subtitle": "Ideal para escapadas, viajes de negocios y grandes festivales.",
+      "promo": "Pase temporal, tranquilidad total."
     },
     "family": {
       "title": "Plan Familiar",
@@ -330,7 +331,6 @@
     "feature_safe_route_desc": "Análisis inteligente de rutas y visibilidad.",
     "feature_predictive_ai_title": "IA de Confort",
     "feature_predictive_ai_desc": "Sugerencias proactivas basadas en iluminación y rutas.",
-    "72h.promo": "Pase temporal, tranquilidad total.",
     "restore_purchases": "Restaurar Compras",
     "legal": {
       "title": "Información Legal",
@@ -418,7 +418,7 @@
     "driving": "Coche",
     "family_journeys": "Trayectos de Familiares",
     "saved_destinations": "Destinos Guardados",
-    "safe_route": "Ruta más segura",
+    "safe_route": "Ruta Inteligente",
     "balanced_route": "Equilibrada",
     "fast_route": "Más rápida",
     "caution": "Precaución",
@@ -885,6 +885,9 @@
   "sub": {
     "err_no_active": "No se encontró ninguna suscripción activa. Comprueba tu correo de confirmación.",
     "close": "Cerrar Premium",
+    "route_limit_eyebrow": "TU SIGUIENTE RUTA",
+    "route_limit_title": "Has aprovechado tus rutas gratuitas",
+    "route_limit_desc": "Elige el plan que mejor encaje contigo y sigue navegando con protección y rutas ilimitadas.",
     "includes": "Incluye",
     "options": "Opciones",
     "price": "Precio",

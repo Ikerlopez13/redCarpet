@@ -263,7 +263,8 @@
     },
     "72h": {
       "title": "72h Pass",
-      "subtitle": "Ideal for getaways, business trips, and large festivals."
+      "subtitle": "Ideal for getaways, business trips, and large festivals.",
+      "promo": "Temporary pass, total peace of mind."
     },
     "family": {
       "title": "Family Plan",
@@ -303,7 +304,6 @@
     "feature_safe_route_desc": "Smart route and visibility analysis.",
     "feature_predictive_ai_title": "Comfort AI",
     "feature_predictive_ai_desc": "Proactive suggestions based on lighting and routes.",
-    "72h.promo": "Temporary pass, total peace of mind.",
     "restore_purchases": "Restore Purchases",
     "legal": {
       "title": "Legal Information",
@@ -418,7 +418,7 @@
     "driving": "Driving",
     "family_journeys": "Family Journeys",
     "saved_destinations": "Saved Destinations",
-    "safe_route": "Safest Route",
+    "safe_route": "Smart Route",
     "balanced_route": "Balanced",
     "fast_route": "Fastest",
     "caution": "Caution",
@@ -885,6 +885,9 @@
   "sub": {
     "err_no_active": "No active subscription found. Check your confirmation email.",
     "close": "Close Premium",
+    "route_limit_eyebrow": "YOUR NEXT ROUTE",
+    "route_limit_title": "You've made the most of your free routes",
+    "route_limit_desc": "Choose the plan that suits you best and keep navigating with protection and unlimited routes.",
     "includes": "Includes",
     "options": "Options",
     "price": "Price",

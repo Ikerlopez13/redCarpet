@@ -241,7 +241,8 @@
     },
     "72h": {
       "title": "Passi 72h",
-      "subtitle": "Activa'l quan més ho necessitis."
+      "subtitle": "Activa'l quan més ho necessitis.",
+      "promo": "Passi temporal, tranquil·litat total."
     },
     "family": {
       "title": "Pla Familiar",
@@ -281,7 +282,6 @@
     "feature_safe_route_desc": "Anàlisi intel·ligent de rutes i visibilitat.",
     "feature_predictive_ai_title": "IA de confort",
     "feature_predictive_ai_desc": "Suggeriments proactius basats en il·luminació i rutes.",
-    "72h.promo": "Passi temporal, tranquil·litat total.",
     "restore_purchases": "Restaurar Compres",
     "pro": "PRO",
     "legal": {
@@ -418,7 +418,7 @@
     "driving": "Cotxe",
     "family_journeys": "Trajectes de familiars",
     "saved_destinations": "Destinacions desades",
-    "safe_route": "Ruta més segura",
+    "safe_route": "Ruta Intel·ligent",
     "balanced_route": "Equilibrada",
     "fast_route": "Més ràpida",
     "caution": "Precaució",
@@ -885,6 +885,9 @@
   "sub": {
     "err_no_active": "No s'ha trobat cap subscripció activa. Comprova el teu correu de confirmació.",
     "close": "Tancar Premium",
+    "route_limit_eyebrow": "LA TEVA SEGÜENT RUTA",
+    "route_limit_title": "Has aprofitat les teves rutes gratuïtes",
+    "route_limit_desc": "Tria el pla que s'adapti millor a tu i continua navegant amb protecció i rutes il·limitades.",
     "includes": "Inclou",
     "options": "Opcions",
     "price": "Preu",

@@ -45,7 +45,6 @@ export interface MapMember {
 
 export interface RouteGeometry {
     safe: [number, number][] | null;
-    balanced: [number, number][] | null;
     fast: [number, number][] | null;
 }
 
@@ -62,7 +61,7 @@ interface UnifiedMapProps {
     onPOIClick?: (poi: POI) => void;
     onMemberClick?: (memberId: string) => void;
     transportMode?: 'walking' | 'cycling' | 'transit' | 'driving';
-    selectedRoute?: 'safe' | 'balanced' | 'fast' | null;
+    selectedRoute?: 'safe' | 'fast' | null;
     routeGeometry?: RouteGeometry;
     origin?: { lat: number; lng: number };
     destination?: { lat: number; lng: number };
@@ -173,14 +172,14 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
     const geoControlRef = useRef<any>(null);
 
     useEffect(() => {
-        if (isTrackingUser && userLocation) {
+        if (isTrackingUser && !showRoutes && userLocation) {
             setViewState(prev => ({
                 ...prev,
                 latitude: userLocation.lat,
                 longitude: userLocation.lng
             }));
         }
-    }, [userLocation, isTrackingUser]);
+    }, [userLocation, isTrackingUser, showRoutes]);
 
     // Fetch Danger Zones from Supabase
     useEffect(() => {
@@ -287,7 +286,8 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
         };
     }, []);
 
-    // Rotate map with compass ONLY during active navigation (showRoutes=true)
+    // In route selection, the arrow may indicate heading but the map stays
+    // north-up. Active navigation has its own camera-follow implementation.
     useEffect(() => {
         if (!showRoutes) return;
 
@@ -295,11 +295,9 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
             if ((e as any).webkitCompassHeading !== undefined) {
                 const heading = (e as any).webkitCompassHeading as number;
                 setDeviceHeading(heading);
-                setViewState(prev => ({ ...prev, bearing: heading }));
             } else if (e.alpha !== null) {
                 const heading = 360 - e.alpha!;
                 setDeviceHeading(heading);
-                setViewState(prev => ({ ...prev, bearing: heading }));
             }
         };
 
@@ -375,7 +373,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
     }, []);
 
     const recenterToUser = useCallback(() => {
-        setIsTrackingUser(true);
+        setIsTrackingUser(!showRoutes);
         if (userLocation) {
             setViewState(prev => ({
                 ...prev,
@@ -390,7 +388,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
             setViewState(prev => ({ ...prev, zoom: 18, pitch: 0, bearing: 0 }));
             setIs3D(false);
         }
-    }, [userLocation]);
+    }, [userLocation, showRoutes]);
 
     // Fetch transit stops when showTransit is enabled
     useEffect(() => {
@@ -539,16 +537,6 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                                 coordinates={routeGeometry.safe}
                                 color={ROUTE_COLORS.safe}
                                 isSelected={selectedRoute === 'safe'}
-                                offset={0}
-                            />
-                        )}
-                        {/* Balanced route */}
-                        {routeGeometry.balanced && (
-                            <RouteLine
-                                id="route-balanced"
-                                coordinates={routeGeometry.balanced}
-                                color={ROUTE_COLORS.balanced}
-                                isSelected={selectedRoute === 'balanced'}
                                 offset={0}
                             />
                         )}

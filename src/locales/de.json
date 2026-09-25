@@ -290,7 +290,8 @@
     },
     "72h": {
       "title": "72h-Pass",
-      "subtitle": "Aktivieren Sie ihn, wenn Sie ihn am dringendsten benötigen."
+      "subtitle": "Aktivieren Sie ihn, wenn Sie ihn am dringendsten benötigen.",
+      "promo": "Temporärer Pass, absolute Sicherheit."
     },
     "family": {
       "title": "Familienplan",
@@ -330,7 +331,6 @@
     "feature_safe_route_desc": "Intelligente Routenanalyse und Sichtbarkeit.",
     "feature_predictive_ai_title": "Komfort-KI",
     "feature_predictive_ai_desc": "Proaktive Vorschläge basierend auf Beleuchtung und Routen.",
-    "72h.promo": "Temporärer Pass, absolute Sicherheit.",
     "restore_purchases": "Käufe wiederherstellen",
     "legal": {
       "title": "Rechtliche Informationen",
@@ -418,7 +418,7 @@
     "driving": "Auto",
     "family_journeys": "Familienreisen",
     "saved_destinations": "Gespeicherte Ziele",
-    "safe_route": "Sicherste Route",
+    "safe_route": "Intelligente Route",
     "balanced_route": "Ausgewogen",
     "fast_route": "Schneller",
     "caution": "Achtung",
@@ -885,6 +885,9 @@
   "sub": {
     "err_no_active": "Kein aktives Abo gefunden. Prüfe deine Bestätigungs-E-Mail.",
     "close": "Premium schließen",
+    "route_limit_eyebrow": "DEINE NÄCHSTE ROUTE",
+    "route_limit_title": "Du hast deine kostenlosen Routen optimal genutzt",
+    "route_limit_desc": "Wähle den passenden Tarif und navigiere geschützt mit unbegrenzten Routen weiter.",
     "includes": "Enthält",
     "options": "Optionen",
     "price": "Preis",

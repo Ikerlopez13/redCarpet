@@ -6,8 +6,13 @@ import { useTranslation } from 'react-i18next';
 import Map, { Marker } from 'react-map-gl/mapbox';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { RouteLine } from '../components/map/RouteLine';
+import { IncidenceZones } from '../components/map/IncidenceZone';
+import { AuthorityAlerts } from '../components/map/AuthorityAlerts';
 import { getRoute, formatDuration, formatDistance, type RouteStep } from '../services/directionsService';
 import { ReportDangerModal } from '../components/safety/ReportDangerModal';
+import { useAuth } from '../contexts/AuthContext';
+import { createJourneyShare, finishJourneyShare, updateJourneyShare, type ActiveJourneyShare } from '../services/journeySharingService';
+import { supabase } from '../services/supabaseClient';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
@@ -43,7 +48,7 @@ interface NavigationViewProps {
     destination: { lat: number; lng: number };
     destinationName: string;
     transportMode: 'walking' | 'cycling' | 'driving';
-    routeType: 'safe' | 'balanced' | 'fast';
+    routeType: 'safe' | 'fast';
     precomputed?: PrecomputedRoute;
     onClose: () => void;
 }
@@ -58,6 +63,7 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
     onClose
 }) => {
     const { t, i18n } = useTranslation();
+    const { user } = useAuth();
     const navigate = useNavigate();
     const [steps, setSteps] = useState<RouteStep[]>([]);
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -77,13 +83,63 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
     const [userLocation, setUserLocation] = useState({ lat: origin.lat, lng: origin.lng });
     const [distanceToNext, setDistanceToNext] = useState<number | null>(null);
     const [heading, setHeading] = useState(0);
-    const [isFollowing, setIsFollowing] = useState(true);
+    const [journeyShare, setJourneyShare] = useState<ActiveJourneyShare | null>(null);
+    const [isSharingJourney, setIsSharingJourney] = useState(false);
+    const [incidenceZones, setIncidenceZones] = useState<any[]>([]);
+    const lastShareUpdateRef = useRef(0);
     const stepsRef = useRef<RouteStep[]>([]);
     const stepIdxRef = useRef(0);
-    const followingRef = useRef(true);
     useEffect(() => { stepsRef.current = steps; }, [steps]);
     useEffect(() => { stepIdxRef.current = currentStepIndex; }, [currentStepIndex]);
-    useEffect(() => { followingRef.current = isFollowing; }, [isFollowing]);
+
+    // Las mismas incidencias activas del mapa principal, limitadas al corredor
+    // del trayecto. Realtime evita que una alerta nueva o resuelta se quede
+    // desactualizada mientras el usuario navega.
+    useEffect(() => {
+        let cancelled = false;
+        const coordinates = routeGeometry?.length
+            ? routeGeometry
+            : [[origin.lng, origin.lat], [destination.lng, destination.lat]] as [number, number][];
+        const lngs = coordinates.map(point => point[0]);
+        const lats = coordinates.map(point => point[1]);
+        const margin = 0.025;
+
+        const loadIncidences = async () => {
+            const { data, error } = await supabase
+                .from('danger_zones')
+                .select('id, lat, lng, radius, type, description, expires_at')
+                .gte('lng', Math.min(...lngs) - margin)
+                .lte('lng', Math.max(...lngs) + margin)
+                .gte('lat', Math.min(...lats) - margin)
+                .lte('lat', Math.max(...lats) + margin)
+                .or(`expires_at.gte.${new Date().toISOString()},expires_at.is.null`);
+            if (cancelled) return;
+            if (error) {
+                console.warn('[Navigation] Could not load danger zones:', error);
+                return;
+            }
+            setIncidenceZones((data || []).map(zone => ({
+                id: zone.id,
+                lat: zone.lat,
+                lng: zone.lng,
+                radius: zone.radius || 30,
+                title: zone.description?.split(' - ')[0] || zone.type || 'Incidencia',
+                description: zone.description || '',
+                type: zone.type,
+            })));
+        };
+
+        void loadIncidences();
+        const refresh = window.setInterval(loadIncidences, 45_000);
+        const channel = supabase.channel(`navigation-danger-zones-${Date.now()}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'danger_zones' }, loadIncidences)
+            .subscribe();
+        return () => {
+            cancelled = true;
+            window.clearInterval(refresh);
+            void supabase.removeChannel(channel);
+        };
+    }, [origin.lat, origin.lng, destination.lat, destination.lng, routeGeometry]);
 
     // Distancia en metros entre dos coordenadas (Haversine).
     const metersBetween = (aLat: number, aLng: number, bLat: number, bLng: number) => {
@@ -161,17 +217,13 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                             ? gpsHeading
                             : null;
                         setUserLocation({ lat, lng });
-                        if (nextHeading !== null) setHeading(nextHeading);
-                        if (followingRef.current) {
-                            setViewState(prev => ({
-                                ...prev,
-                                latitude: lat,
-                                longitude: lng,
-                                zoom: Math.max(prev.zoom, 17.5),
-                                pitch: 55,
-                                bearing: nextHeading ?? prev.bearing,
-                            }));
+                        if (journeyShare && Date.now() - lastShareUpdateRef.current > 4000) {
+                            lastShareUpdateRef.current = Date.now();
+                            void updateJourneyShare(journeyShare.id, { lat, lng });
                         }
+                        if (nextHeading !== null) setHeading(nextHeading);
+                        // El GPS mueve únicamente el marcador. El mapa solo
+                        // cambia con gestos o al pulsar explícitamente centrar.
 
                         // Turn-by-turn: avanzar al siguiente paso cuando llegamos
                         // al punto de giro (~25 m), y actualizar la distancia en vivo.
@@ -206,7 +258,50 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
             clearTimeout(timer);
             if (watchId) Geolocation.clearWatch({ id: watchId });
         };
-    }, []);
+    }, [journeyShare?.id]);
+
+    const handleShareArrival = async () => {
+        if (!user || isSharingJourney) return;
+        setIsSharingJourney(true);
+        try {
+            const share = journeyShare || await createJourneyShare({
+                userId: user.id,
+                travelerName: user.profile?.full_name || 'Alguien importante para ti',
+                destinationName,
+                destination,
+                current: userLocation,
+                durationSeconds: totalDuration,
+                routeGeometry: routeGeometry || [],
+                routeType,
+            });
+            setJourneyShare(share);
+            const payload = {
+                title: `Acompaña a ${user.profile?.full_name || 'mí'} en RedCarpet`,
+                text: `Puedes ver mi llegada a ${destinationName} en tiempo real, sin instalar nada.`,
+                url: share.url,
+            };
+            if (navigator.share) await navigator.share(payload);
+            else {
+                await navigator.clipboard.writeText(share.url);
+                window.alert('Enlace de llegada copiado');
+            }
+        } catch (error) {
+            console.error('[JourneyShare] could not share:', error);
+            window.alert('No se ha podido crear el enlace. Inténtalo de nuevo.');
+        } finally {
+            setIsSharingJourney(false);
+        }
+    };
+
+    const handleFinish = async () => {
+        // Finalizar una navegación no confirma una llegada: el último GPS debe
+        // estar realmente cerca del destino para comunicarlo al receptor.
+        const reachedDestination = metersBetween(
+            userLocation.lat, userLocation.lng, destination.lat, destination.lng
+        ) <= 75;
+        if (journeyShare) await finishJourneyShare(journeyShare.id, reachedDestination);
+        onClose();
+    };
 
     // Brújula como apoyo cuando el usuario camina despacio y el GPS todavía no
     // proporciona rumbo. El marcador rota respecto al mapa, no respecto a la UI.
@@ -218,23 +313,17 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                 : (event.alpha == null ? null : 360 - event.alpha);
             if (nextHeading == null || !Number.isFinite(nextHeading)) return;
             setHeading(nextHeading);
-            if (followingRef.current) {
-                setViewState(prev => ({ ...prev, bearing: nextHeading }));
-            }
         };
         window.addEventListener('deviceorientation', handleOrientation, true);
         return () => window.removeEventListener('deviceorientation', handleOrientation, true);
     }, []);
 
     const handleRecenter = () => {
-        setIsFollowing(true);
         setViewState(prev => ({
             ...prev,
             latitude: userLocation.lat,
             longitude: userLocation.lng,
-            zoom: 17,
-            pitch: 55,
-            bearing: heading
+            zoom: Math.max(prev.zoom, 17),
         }));
     };
 
@@ -243,9 +332,7 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
     const followingStep = steps[currentStepIndex + 2];
     const routeColor = routeType === 'safe'
         ? '#22C55E'
-        : routeType === 'balanced'
-            ? '#F59E0B'
-            : '#FF3131';
+        : '#FF3131';
 
     if (isLoading) {
         return (
@@ -264,13 +351,20 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                 <Map
                     {...viewState}
                     onMove={evt => setViewState(evt.viewState)}
-                    onMoveStart={evt => { if (evt.originalEvent) setIsFollowing(false); }}
                     mapStyle="mapbox://styles/mapbox/navigation-night-v1"
                     mapboxAccessToken={MAPBOX_TOKEN}
                     style={{ width: '100%', height: '100%' }}
                     attributionControl={false}
                 >
                     <RouteLine id="navigation-route" coordinates={routeGeometry || []} color={routeColor} isSelected={true} />
+
+                    <IncidenceZones zones={incidenceZones} zoom={viewState.zoom} />
+                    <AuthorityAlerts bounds={[
+                        viewState.longitude - 0.05,
+                        viewState.latitude - 0.05,
+                        viewState.longitude + 0.05,
+                        viewState.latitude + 0.05,
+                    ]} />
 
                     {/* Marcador propio: nunca desaparece al recentrar y no depende
                         del estado interno del GeolocateControl de Mapbox. */}
@@ -332,23 +426,24 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                         </div>
                     )}
                 </div>
-            </div>
-
-            {/* Solo los dos controles necesarios, separados de la instrucción. */}
-            <div className="absolute right-3 top-[190px] flex flex-col gap-3 z-20">
-                    <button 
+                <div className="mt-3 flex justify-end gap-3">
+                    <button
+                        type="button"
                         onClick={handleRecenter}
-                        className={`size-12 backdrop-blur-xl rounded-full border shadow-2xl flex items-center justify-center active:scale-95 transition-all ${isFollowing ? 'bg-primary text-white border-primary' : 'bg-zinc-950/90 text-white border-white/10'}`}
+                        aria-label={t('navigation.recenter', 'Centrar en mi ubicación')}
+                        className="size-12 bg-zinc-950/90 text-white backdrop-blur-xl rounded-full border border-white/10 shadow-2xl flex items-center justify-center active:scale-95 transition-all"
                     >
                         <span className="material-symbols-outlined text-2xl">my_location</span>
                     </button>
-
-                    <button 
+                    <button
+                        type="button"
                         onClick={() => setShowReportDangerModal(true)}
+                        aria-label={t('navigation.report_danger', 'Reportar peligro')}
                         className="size-12 bg-zinc-950/90 backdrop-blur-xl rounded-full border border-white/10 shadow-2xl flex items-center justify-center text-primary active:scale-95 transition-transform"
                     >
                         <span className="material-symbols-outlined text-2xl">report</span>
                     </button>
+                </div>
             </div>
 
             {/* Resumen inferior inspirado en navegación nativa, con branding oscuro. */}
@@ -376,13 +471,21 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                             <p className="truncate text-sm font-semibold text-zinc-300">{destinationName}</p>
                         </div>
                         <button
-                            onClick={onClose}
+                            onClick={handleFinish}
                             className="h-10 px-4 bg-primary/15 text-primary rounded-full flex items-center justify-center gap-1.5 border border-primary/30 active:scale-95 transition-transform"
                         >
                             <span className="material-symbols-outlined text-lg">close</span>
                             <span className="font-bold text-sm">{t('navigation.finish')}</span>
                         </button>
                     </div>
+                    <button
+                        onClick={handleShareArrival}
+                        disabled={!user || isSharingJourney}
+                        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white text-sm font-black text-black transition-transform active:scale-[.98] disabled:opacity-50"
+                    >
+                        <span className="material-symbols-outlined text-xl">ios_share</span>
+                        {journeyShare ? 'Volver a compartir mi llegada' : (isSharingJourney ? 'Creando enlace…' : 'Compartir mi llegada')}
+                    </button>
                 </div>
             </div>
 

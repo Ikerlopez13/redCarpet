@@ -290,7 +290,8 @@
     },
     "72h": {
       "title": "Pass 72h",
-      "subtitle": "Attivalo quando ne hai più bisogno."
+      "subtitle": "Attivalo quando ne hai più bisogno.",
+      "promo": "Pass temporaneo, tranquillità totale."
     },
     "family": {
       "title": "Piano Famiglia",
@@ -330,7 +331,6 @@
     "feature_safe_route_desc": "Analisi intelligente del percorso e visibilità.",
     "feature_predictive_ai_title": "Conforto dell'intelligenza artificiale",
     "feature_predictive_ai_desc": "Suggerimenti proattivi basati su illuminazione e percorsi.",
-    "72h.promo": "Pass temporaneo, tranquillità totale.",
     "restore_purchases": "Ripristina acquisti",
     "legal": {
       "title": "Informazioni legali",
@@ -418,7 +418,7 @@
     "driving": "macchina",
     "family_journeys": "Viaggi in famiglia",
     "saved_destinations": "Destinazioni salvate",
-    "safe_route": "Percorso più sicuro",
+    "safe_route": "Percorso Intelligente",
     "balanced_route": "Equilibrato",
     "fast_route": "Più veloce",
     "caution": "Attenzione",
@@ -885,6 +885,9 @@
   "sub": {
     "err_no_active": "Nessun abbonamento attivo trovato. Controlla l'email di conferma.",
     "close": "Chiudi Premium",
+    "route_limit_eyebrow": "IL TUO PROSSIMO PERCORSO",
+    "route_limit_title": "Hai sfruttato al meglio i tuoi percorsi gratuiti",
+    "route_limit_desc": "Scegli il piano più adatto a te e continua a navigare in sicurezza con percorsi illimitati.",
     "includes": "Include",
     "options": "Opzioni",
     "price": "Prezzo",

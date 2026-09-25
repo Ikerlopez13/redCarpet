@@ -73,6 +73,12 @@ const PROFILE_MAP: Record<string, string> = {
     driving: 'driving-traffic'
 };
 
+// Un cálculo de tres opciones puede probar hasta 13 corredores distintos.
+// El antiguo límite de 15/min bloqueaba la ruta directa en el segundo intento.
+// 60 deja probar varios destinos seguidos; el cupo mensual de 600 llamadas por
+// usuario y el límite global del proxy siguen protegiendo el gasto.
+const DIRECTIONS_PER_MINUTE = 60;
+
 /**
  * Get a route from Mapbox Directions API
  */
@@ -81,7 +87,7 @@ export async function getRoute(
     destination: Coordinate,
     mode: string = 'walking'
 ): Promise<RouteResult | null> {
-    if (isBlocked() || !allow('directions', 15)) return null;
+    if (isBlocked() || !allow('directions', DIRECTIONS_PER_MINUTE)) return null;
 
     const profile = PROFILE_MAP[mode] || 'walking';
     const coords = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`;
@@ -401,14 +407,13 @@ export async function getAlternativeRoutes(
     destination: Coordinate,
     baseMode: string = 'walking'
 ): Promise<{
-    safe: RouteResult | null;
-    balanced: RouteResult | null;
-    fast: RouteResult | null;
+    safe: (RouteResult & { dangerCount: number }) | null;
+    fast: (RouteResult & { dangerCount: number }) | null;
 }> {
     const profile = PROFILE_MAP[baseMode] || 'walking';
 
     const fetchWithWaypoints = async (waypoints: Coordinate[]): Promise<RouteResult[]> => {
-        if (isBlocked() || !allow('directions', 15)) return [];
+        if (isBlocked() || !allow('directions', DIRECTIONS_PER_MINUTE)) return [];
         const coords = [origin, ...waypoints, destination]
             .map(p => `${p.lng},${p.lat}`)
             .join(';');
@@ -532,7 +537,7 @@ export async function getAlternativeRoutes(
         }
 
         if (uniqueRoutes.length === 0) {
-            return { safe: null, balanced: null, fast: null };
+            return { safe: null, fast: null };
         }
 
         // Active street closures are impassable: drop blocked routes when an
@@ -578,41 +583,30 @@ export async function getAlternativeRoutes(
         });
         const safestCandidate = byDanger[0];
 
-        // If several routes have equivalent safety, reserve a genuinely different
-        // one for “Segura” instead of painting the quickest path twice. We never
-        // trade an avoided reported danger for cosmetic variety: alternatives must
-        // cross the same minimum number of explicit danger zones and have a very
-        // similar composite safety score.
-        const distinctSafe = byDanger.find(r =>
-            r !== fastestRoute
-            && r.dangerCount === safestCandidate.dangerCount
-            && compositeDanger(r) <= compositeDanger(safestCandidate) + 1.5
-            && !routesAreEquivalent(r, fastestRoute)
+        // INTELIGENTE = the passable route with the LOWEST danger. Among several
+        // candidates with equivalent safety, prefer one that is genuinely
+        // distinct from the Rápida so the two cards don't paint the same path.
+        // Explicit danger avoidance always beats cosmetic variety.
+        const safeCandidates = byDanger
+            .filter(r =>
+                r.dangerCount === safestCandidate.dangerCount
+                && compositeDanger(r) <= compositeDanger(safestCandidate) + 1.5
+            )
+            .sort((a, b) => b.duration - a.duration);
+        const distinctSafe = safeCandidates.find(r =>
+            r !== fastestRoute && !routesAreEquivalent(r, fastestRoute)
         );
-        const safeRoute = safestCandidate === fastestRoute && distinctSafe
-            ? distinctSafe
-            : safestCandidate;
+        const safeRoute = distinctSafe || safestCandidate;
 
-        // BALANCED = best-by-danger among whatever routes are left, so it always
-        // sits between Safe and Fast (never safer than Safe, never faster than
-        // Fast). Falls back to Safe on short hops with a single valid route.
-        const balancedPool = candidates.filter(r => r !== safeRoute && r !== fastestRoute);
-        const balancedRoute = balancedPool.length > 0
-            ? balancedPool.sort((a, b) => compositeDanger(a) - compositeDanger(b))[0]
-            : null;
-
-        // Contract: when a route exists the caller always gets 3 routes. If no
-        // meaningful alternative survived validation (typical on very short
-        // hops) the routes collapse to the same geometry — handled downstream.
+        // Only two options now: Inteligente (safe) + Rápida (fast).
         return {
             fast: fastestRoute,
-            balanced: balancedRoute || fastestRoute,
             safe: safeRoute
         };
 
     } catch (error) {
         console.error('Error fetching alternative routes:', error);
-        return { safe: null, balanced: null, fast: null };
+        return { safe: null, fast: null };
     }
 }
 

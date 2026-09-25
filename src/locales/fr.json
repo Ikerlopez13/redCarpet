@@ -182,7 +182,8 @@
     },
     "72h": {
       "title": "Passe 72h",
-      "subtitle": "Activez-le quand vous en avez le plus besoin."
+      "subtitle": "Activez-le quand vous en avez le plus besoin.",
+      "promo": "Passe temporaire, tranquillité d'esprit totale."
     },
     "family": {
       "title": "Plan Familial",
@@ -200,7 +201,6 @@
     "verify": "VÉRIFIER L'ÉLIGIBILITÉ",
     "protect_family": "PROTÉGER MA FAMILLE",
     "main_subtitle": "Avec une technologie d'élite, activez le mode tranquillité d'esprit.",
-    "72h.promo": "Passe temporaire, tranquillité d'esprit totale.",
     "restore_purchases": "Restaurer les achats",
     "pro": "PRO",
     "duo": {
@@ -418,7 +418,7 @@
     "driving": "Voiture",
     "family_journeys": "Trajets des proches",
     "saved_destinations": "Destinations enregistrées",
-    "safe_route": "Itinéraire le plus sûr",
+    "safe_route": "Itinéraire Intelligent",
     "balanced_route": "Équilibré",
     "fast_route": "Le plus rapide",
     "caution": "Prudence",
@@ -885,6 +885,9 @@
   "sub": {
     "err_no_active": "Aucun abonnement actif trouvé. Vérifiez votre e-mail de confirmation.",
     "close": "Fermer Premium",
+    "route_limit_eyebrow": "VOTRE PROCHAIN ITINÉRAIRE",
+    "route_limit_title": "Vous avez pleinement profité de vos itinéraires gratuits",
+    "route_limit_desc": "Choisissez l'offre qui vous convient et continuez à naviguer avec protection et itinéraires illimités.",
     "includes": "Comprend",
     "options": "Options",
     "price": "Prix",

@@ -35,7 +35,6 @@ interface RouteData {
 
 interface RoutesState {
     safe: RouteData | null;
-    balanced: RouteData | null;
     fast: RouteData | null;
 }
 
@@ -65,20 +64,21 @@ export const RouteSelection: React.FC = () => {
     // Rutas COMPLETAS (con steps + geometría) ya calculadas, para pasárselas a la
     // navegación y NO volver a llamar a Directions (evita fallo silencioso por
     // rate-limit y garantiza que tiempos/geometría coincidan con lo seleccionado).
-    const rawRoutesRef = useRef<{ safe: any; balanced: any; fast: any }>({ safe: null, balanced: null, fast: null });
+    const rawRoutesRef = useRef<{ safe: any; fast: any }>({ safe: null, fast: null });
+    const routeRequestRef = useRef(0);
 
     const [transportMode, setTransportMode] = useState<'walking' | 'cycling' | 'transit' | 'driving'>(initialTransportMode as any);
-    const [selectedRoute, setSelectedRoute] = useState<'safe' | 'balanced' | 'fast'>('safe');
+    const [selectedRoute, setSelectedRoute] = useState<'safe' | 'fast'>('safe');
     const [selectedDestination, setSelectedDestination] = useState<string | null>(initialDestinationName);
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [loadingProgress, setLoadingProgress] = useState(0);
     const [loadingMessage, setLoadingMessage] = useState('');
-    const [routes, setRoutes] = useState<RoutesState>({ safe: null, balanced: null, fast: null });
-    const [routeGeometry, setRouteGeometry] = useState<RouteGeometry>({ safe: null, balanced: null, fast: null });
+    const [routes, setRoutes] = useState<RoutesState>({ safe: null, fast: null });
+    const [routeError, setRouteError] = useState(false);
+    const [routeGeometry, setRouteGeometry] = useState<RouteGeometry>({ safe: null, fast: null });
     const [destinationCoords, setDestinationCoords] = useState<{ lat: number; lng: number } | null>(initialDestinationCoords);
     const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [savedDestinations, setSavedDestinations] = useState<SavedDestination[]>([]);
     const [savedDestinationsLoading, setSavedDestinationsLoading] = useState(true);
 
@@ -195,6 +195,13 @@ export const RouteSelection: React.FC = () => {
     const fetchRoutes = useCallback(async (destCoords: { lat: number; lng: number }) => {
         if (!userLocation) return; // Wait for user location
 
+        const requestId = ++routeRequestRef.current;
+        rawRoutesRef.current = { safe: null, fast: null };
+        setSelectedRoute('safe');
+        setRoutes({ safe: null, fast: null });
+        setRouteGeometry({ safe: null, fast: null });
+        setRouteError(false);
+
         setIsLoading(true);
         setLoadingProgress(0);
         setLoadingMessage('Preparando ruta...');
@@ -219,8 +226,8 @@ export const RouteSelection: React.FC = () => {
         const origin = userLocation;
 
         if (transportMode === 'transit' || transportMode === 'driving') {
-            setRoutes({ safe: null, balanced: null, fast: null });
-            setRouteGeometry({ safe: null, balanced: null, fast: null });
+            setRoutes({ safe: null, fast: null });
+            setRouteGeometry({ safe: null, fast: null });
             clearInterval(progressInterval);
             setLoadingProgress(100);
             setTimeout(() => setIsLoading(false), 250);
@@ -231,55 +238,51 @@ export const RouteSelection: React.FC = () => {
 
         try {
             const routesResult = await getAlternativeRoutes(origin, destCoords, mapboxMode);
+            if (requestId !== routeRequestRef.current) return;
 
             if (routesResult && routesResult.fast) {
                 const aiAnalysis = analyzeRouteSecurity();
                 const isNightMode = isPremium && aiAnalysis.isNightModeActive;
 
                 const safeBase = routesResult.safe || routesResult.fast;
-                const balancedBase = routesResult.balanced || routesResult.fast;
                 const fastBase = routesResult.fast;
 
                 const safeRoute: RouteData = {
                     time: formatDuration(safeBase.duration),
                     distance: formatDistance(safeBase.distance),
                     distanceMeters: safeBase.distance,
-                    description: isNightMode ? aiAnalysis.description : 'Evita callejones. Vías principales.',
+                    description: isNightMode ? aiAnalysis.description : 'Menor exposición a las alertas detectadas',
                     extra: safeBase.dangerCount > 0 ? `⚠️ Atraviesa ${safeBase.dangerCount} zona(s) del Ministerio` : 'Fuentes Oficiales / Zonas Seguras',
                     geometry: safeBase.geometry.coordinates as [number, number][]
-                };
-
-                const balancedRoute: RouteData = {
-                    time: formatDuration(balancedBase.duration),
-                    distance: formatDistance(balancedBase.distance),
-                    distanceMeters: balancedBase.distance,
-                    description: balancedBase.dangerCount > 0 ? `⚠️ Atraviesa ${balancedBase.dangerCount} zona(s) de conflicto` : t('route.balanced_desc'),
-                    geometry: balancedBase.geometry.coordinates as [number, number][]
                 };
 
                 const fastRoute: RouteData = {
                     time: formatDuration(fastBase.duration),
                     distance: formatDistance(fastBase.distance),
                     distanceMeters: fastBase.distance,
-                    description: fastBase.dangerCount > 0 ? `⚠️ PELIGRO: Atraviesa ${fastBase.dangerCount} zona(s) conflictivas` : t('route.fast_desc'),
+                    description: fastBase.dangerCount > 0 ? `⚠️ Atraviesa ${fastBase.dangerCount} zona(s) conflictivas` : 'Menor tiempo estimado',
                     geometry: fastBase.geometry.coordinates as [number, number][]
                 };
 
                 // Guardamos los objetos completos (con steps) para la navegación.
-                rawRoutesRef.current = { safe: safeBase, balanced: balancedBase, fast: fastBase };
-                setRoutes({ safe: safeRoute, balanced: balancedRoute, fast: fastRoute });
+                rawRoutesRef.current = { safe: safeBase, fast: fastBase };
+                setRoutes({ safe: safeRoute, fast: fastRoute });
                 setRouteGeometry({
                     safe: safeRoute.geometry || null,
-                    balanced: balancedRoute.geometry || null,
                     fast: fastRoute.geometry || null
                 });
+            } else {
+                setRouteError(true);
             }
         } catch (error) {
             console.error('Error fetching routes:', error);
+            if (requestId === routeRequestRef.current) setRouteError(true);
         } finally {
             clearInterval(progressInterval);
-            setLoadingProgress(100);
-            setTimeout(() => setIsLoading(false), 250);
+            if (requestId === routeRequestRef.current) {
+                setLoadingProgress(100);
+                setTimeout(() => setIsLoading(false), 250);
+            }
         }
     }, [transportMode, userLocation, isPremium, t]);
 
@@ -349,8 +352,10 @@ export const RouteSelection: React.FC = () => {
                                 searchSeqRef.current++;
                                 setSelectedDestination(null);
                                 setDestinationCoords(null);
-                                rawRoutesRef.current = { safe: null, balanced: null, fast: null };
-                                setRoutes({ safe: null, balanced: null, fast: null });
+                                routeRequestRef.current++;
+                                setRouteError(false);
+                                rawRoutesRef.current = { safe: null, fast: null };
+                                setRoutes({ safe: null, fast: null });
                             } else {
                                 navigate(-1);
                             }
@@ -384,8 +389,10 @@ export const RouteSelection: React.FC = () => {
                                     searchSeqRef.current++;
                                     setSelectedDestination(null);
                                     setDestinationCoords(null);
-                                    rawRoutesRef.current = { safe: null, balanced: null, fast: null };
-                                    setRoutes({ safe: null, balanced: null, fast: null });
+                                    routeRequestRef.current++;
+                                    setRouteError(false);
+                                    rawRoutesRef.current = { safe: null, fast: null };
+                                    setRoutes({ safe: null, fast: null });
                                     setTimeout(() => searchInputRef.current?.focus(), 100);
                                 }}
                             >
@@ -614,6 +621,13 @@ export const RouteSelection: React.FC = () => {
                                             </div>
                                         ) : (
                                             <>
+                                                {routeError && (
+                                                    <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-4 text-center">
+                                                        <p className="text-white text-sm font-bold">No se pudieron calcular las rutas</p>
+                                                        <p className="mt-1 text-zinc-400 text-xs">Comprueba la conexión e inténtalo de nuevo. No iniciaremos una ruta sin recorrido.</p>
+                                                        <button type="button" onClick={() => destinationCoords && fetchRoutes(destinationCoords)} className="mt-3 rounded-lg bg-primary px-4 py-2 text-white text-sm font-bold">Reintentar</button>
+                                                    </div>
+                                                )}
                                                 {/* Safe Route Card */}
                                                 {routes.safe && (
                                                     <div
@@ -647,33 +661,6 @@ export const RouteSelection: React.FC = () => {
                                                         <div className="flex flex-col items-end shrink-0">
                                                             <p className="text-white text-base font-bold">{routes.safe.time}</p>
                                                             <p className="text-gray-400 text-[10px]">{routes.safe.distance}</p>
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {/* Balanced Route Card */}
-                                                {routes.balanced && (
-                                                    <div
-                                                        onClick={() => setSelectedRoute('balanced')}
-                                                        className={clsx(
-                                                            "flex items-center gap-3 bg-zinc-900 border rounded-xl px-3 py-3 justify-between cursor-pointer opacity-80 transition-colors",
-                                                            selectedRoute === 'balanced' ? "border-safety-orange" : "border-white/5"
-                                                        )}
-                                                    >
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="text-safety-orange flex items-center justify-center rounded-xl bg-safety-orange/20 shrink-0 size-10">
-                                                                <span className="material-symbols-outlined text-xl">balance</span>
-                                                            </div>
-                                                            <div className="flex flex-col justify-center">
-                                                                <p className="text-white text-sm font-bold leading-tight">{t('route.balanced_route')}</p>
-                                                                <p className="text-gray-400 text-xs font-medium line-clamp-1">
-                                                                    {routes.balanced.description}
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex flex-col items-end shrink-0">
-                                                            <p className="text-white text-base font-bold">{routes.balanced.time}</p>
-                                                            <p className="text-gray-400 text-[10px]">{routes.balanced.distance}</p>
                                                         </div>
                                                     </div>
                                                 )}
@@ -713,7 +700,9 @@ export const RouteSelection: React.FC = () => {
 
                                     <div className="mt-4">
                                         <button
+                                            disabled={transportMode !== 'transit' && !routes[selectedRoute]}
                                             onClick={async () => {
+                                                if (transportMode !== 'transit' && !routes[selectedRoute]) return;
                                                 if (transportMode === 'transit' && destinationCoords && userLocation) {
                                                     const { Browser } = await import('@capacitor/browser');
                                                     const url = `https://www.google.com/maps/dir/?api=1&origin=${userLocation.lat},${userLocation.lng}&destination=${destinationCoords.lat},${destinationCoords.lng}&travelmode=transit`;
@@ -722,11 +711,12 @@ export const RouteSelection: React.FC = () => {
                                                 }
 
                                                 if (!canStartRoute(isPremium)) {
-                                                    setToastMessage(t('route.limit_reached'));
-                                                    setTimeout(() => {
-                                                        setToastMessage(null);
-                                                        openPaywall(t('route.gate_unlimited'));
-                                                    }, 2000);
+                                                    navigate('/subscription', {
+                                                        state: {
+                                                            source: 'route-limit',
+                                                            feature: t('route.gate_unlimited')
+                                                        }
+                                                    });
                                                     return;
                                                 }
 
@@ -760,7 +750,7 @@ export const RouteSelection: React.FC = () => {
                                                 });
                                             }}
                                             className={clsx(
-                                                "w-full font-bold text-base py-3.5 rounded-xl shadow-lg flex items-center justify-center gap-2 transition-transform active:scale-[0.98] relative overflow-hidden",
+                                                "w-full font-bold text-base py-3.5 rounded-xl shadow-lg flex items-center justify-center gap-2 transition-transform active:scale-[0.98] relative overflow-hidden disabled:cursor-not-allowed disabled:opacity-40",
                                                 (transportMode === 'transit' || transportMode === 'driving') ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/30" : "bg-primary hover:bg-primary/90 text-white shadow-primary/30"
                                             )}
                                         >
@@ -780,12 +770,6 @@ export const RouteSelection: React.FC = () => {
                 </div>
             </div>
 
-            {/* Simple Toast within RouteSelection */}
-            {toastMessage && (
-                <div className="absolute top-20 left-1/2 transform -translate-x-1/2 z-50 bg-red-600 text-white px-4 py-2 rounded-full shadow-lg font-bold text-sm text-center w-max max-w-[90%] animate-in fade-in slide-in-from-top-4">
-                    {toastMessage}
-                </div>
-            )}
         </div>
     );
 };

@@ -74,6 +74,5 @@ export const RouteLine: React.FC<RouteLineProps> = ({
 // Route colors for different safety levels
 export const ROUTE_COLORS = {
     safe: '#10B981',      // Green
-    balanced: '#F59E0B',  // Orange
     fast: '#EF4444'       // Red
 };

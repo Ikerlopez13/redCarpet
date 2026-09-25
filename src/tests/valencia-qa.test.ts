@@ -4,7 +4,7 @@
  *
  * 33 origin/destination pairs covering all major districts plus edge cases
  * (Turia crossings, port area, university zone, pedanías). Each pair asserts:
- *   - 3 valid walking routes returned (safe / balanced / fast)
+ *   - 2 valid walking routes returned (safe / fast)
  *   - all fully walkable (no motorway/trunk steps)
  *   - routes respect active street closures (blocked routes filtered)
  *   - response time < 2s
@@ -72,20 +72,19 @@ function assertWalkable(route: RouteResult, label: string) {
     }
 }
 
-d('València QA — 3-route algorithm across all districts', () => {
+d('València QA — 2-route algorithm across all districts', () => {
     for (const pair of PAIRS) {
         it(pair.name, { timeout: 15000 }, async () => {
             const started = Date.now();
-            const { safe, balanced, fast } = await getAlternativeRoutes(pair.origin, pair.destination, 'walking');
+            const { safe, fast } = await getAlternativeRoutes(pair.origin, pair.destination, 'walking');
             const elapsed = Date.now() - started;
 
             expect(elapsed, 'response time must stay under 2s').toBeLessThan(2000);
 
             expect(fast, 'fast route missing').not.toBeNull();
             expect(safe, 'safe route missing').not.toBeNull();
-            expect(balanced, 'balanced route missing').not.toBeNull();
 
-            for (const [label, route] of Object.entries({ safe, balanced, fast })) {
+            for (const [label, route] of Object.entries({ safe, fast })) {
                 expect(route!.geometry?.coordinates?.length, `${label} has no geometry`).toBeGreaterThan(2);
                 expect(route!.distance, `${label} has zero distance`).toBeGreaterThan(0);
                 assertWalkable(route!, label);
