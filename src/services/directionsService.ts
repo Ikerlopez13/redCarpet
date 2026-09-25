@@ -345,7 +345,13 @@ function avoidanceWaypointVariants(
         .flatMap(b => [[b.left], [b.right]]);
 }
 
-function lateralWaypointVariants(origin: Coordinate, destination: Coordinate): Coordinate[][] {
+// Fuerza una ruta paralela DISTINTA con un offset perpendicular MODERADO
+// (~300-700m → calle/avenida paralela, limpia). A diferencia de los antiguos
+// offsets de hasta 3 km (que hacían "nudos"), esto empuja la ruta un par de
+// manzanas y Mapbox la reengancha por un corredor paralelo real. Se usa solo
+// como respaldo cuando Mapbox no devuelve ninguna alternativa distinta, para
+// garantizar que Inteligente y Rápida nunca sean idénticas.
+function forcedParallelVariants(origin: Coordinate, destination: Coordinate): Coordinate[][] {
     const mPerDegLat = 111320;
     const latRef = (origin.lat + destination.lat) / 2;
     const mPerDegLng = 111320 * Math.cos((latRef * Math.PI) / 180);
@@ -359,20 +365,12 @@ function lateralWaypointVariants(origin: Coordinate, destination: Coordinate): C
         lng: (ox + dx * fraction + nx * offset) / mPerDegLng,
         lat: (oy + dy * fraction + ny * offset) / mPerDegLat,
     });
-
-    // Long journeys need kilometre-scale alternatives. The old fixed 150–260m
-    // offset was snapped straight back onto the same road by Mapbox.
-    const inner = Math.max(120, Math.min(1800, length * 0.10));
-    const outer = Math.max(220, Math.min(3000, length * 0.18));
+    const off = Math.max(300, Math.min(700, length * 0.14));
     return [
-        [point(0.5, inner)],
-        [point(0.5, -inner)],
-        [point(0.5, outer)],
-        [point(0.5, -outer)],
-        [point(0.33, inner), point(0.67, inner)],
-        [point(0.33, -inner), point(0.67, -inner)],
-        [point(0.30, outer), point(0.70, outer)],
-        [point(0.30, -outer), point(0.70, -outer)],
+        [point(0.5, off)],
+        [point(0.5, -off)],
+        [point(0.4, off), point(0.6, off)],
+        [point(0.4, -off), point(0.6, -off)],
     ];
 }
 
@@ -442,8 +440,6 @@ export async function getAlternativeRoutes(
     try {
         const isWalking = baseMode === 'walking';
 
-        const genericWaypointVariants = lateralWaypointVariants(origin, destination);
-
         // bbox around the trip, padded ~1km, to fetch authority alerts once
         const pad = 0.01;
         const bbox = {
@@ -480,7 +476,12 @@ export async function getAlternativeRoutes(
                     .map(z => ({ lat: z.lat, lng: z.lng, radius: z.radius || 100 }))
             )
             : [];
-        const waypointVariants = [...genericWaypointVariants, ...avoidanceVariants];
+        // Los desvíos laterales artificiales eran la causa principal de los "nudos"
+        // (zig-zags): forzaban a Mapbox a salirse de la ruta lógica para tocar un
+        // punto perpendicular. Ahora SOLO desviamos para rodear una zona de peligro
+        // real; si no hay peligro, nos fiamos de la ruta directa + las alternativas
+        // REALES de Mapbox (alternatives:true), que siguen calles de verdad.
+        const waypointVariants = avoidanceVariants;
 
         // STEP 3 — fetch the direct route + every waypoint variant in parallel.
         const [directRoutes, ...waypointRouteSets] = await Promise.all([
@@ -496,7 +497,7 @@ export async function getAlternativeRoutes(
             (min, r) => Math.min(min, r.distance),
             Infinity
         );
-        const maxDetour = Number.isFinite(directDistance) ? directDistance * 1.5 : Infinity;
+        const maxDetour = Number.isFinite(directDistance) ? directDistance * 1.4 : Infinity;
         const allRoutes = allRawRoutes.filter(
             r => isValidRoute(r, origin, destination) && r.distance <= maxDetour
         );
@@ -544,61 +545,112 @@ export async function getAlternativeRoutes(
         // open alternative exists (never leave the user without a route).
         const openRoutes = uniqueRoutes.filter(r => !r.safety.blockedByClosure);
         const candidates = openRoutes.length > 0 ? openRoutes : uniqueRoutes;
+        type ScoredR = typeof candidates[number];
         if (openRoutes.length === 0 && uniqueRoutes.some(r => r.safety.blockedByClosure)) {
             console.warn('[Routing] All routes cross an active closure — returning best effort.');
         }
 
-        // Composite danger for the Safest choice:
-        //   BAD user reports + authority penalties + barrio exposure
-        //   − punto violeta bonus (doubled at night: attended safe points matter
-        //     most then) − GOOD zone bonus (acceso seguro / inclusiva / autoridades).
-        // Las alertas BUENAS nunca penalizan: restan (la ruta puede preferirlas).
         const violetaWeight = isNightTime() ? 4 : 2;
-        const compositeDanger = (r: ScoredRoute) =>
+
+        // "Peligro real" = SOLO señales explícitas y fiables: zonas de peligro
+        // reportadas + alertas de autoridad, menos los bonus de puntos violeta y
+        // zonas buenas. El score de BARRIO se EXCLUYE aquí a propósito: es escaso y
+        // ruidoso fuera de las ciudades sembradas (p. ej. Barcelona) y NUNCA debe,
+        // por sí solo, justificar un rodeo — eso era lo que hacía que la ruta
+        // "inteligente" fuera en realidad más larga y peor.
+        const hardDanger = (r: ScoredRoute) =>
             r.dangerCount * 5
             + r.safety.authorityPenalty
-            + r.safety.barrioExposure / 10
             - r.safety.violetaCount * violetaWeight
             - r.goodCount * 2;
 
-        // SAFEST = the passable route with the LOWEST danger, full stop. This is
-        // the whole promise of the app: the safe route must AVOID danger zones
-        // even when the safest route happens to also be the shortest one.
-        //
-        // ⚠️ Previously the safe route was chosen only among the NON-fastest
-        // routes (to force "safe ≥ fastest duration"). That inverted reality:
-        // when the fastest route was the one dodging a danger zone, it got
-        // excluded and the safe slot was handed a longer route going STRAIGHT
-        // THROUGH the zone. Safety correctness beats that cosmetic guarantee.
+        // Composite = peligro real + exposición de barrio (solo como desempate
+        // entre rutas que YA empatan en peligro real).
+        const compositeDanger = (r: ScoredRoute) =>
+            hardDanger(r) + r.safety.barrioExposure / 10;
+
         const byDuration = [...candidates].sort((a, b) => a.duration - b.duration);
         const fastestRoute = byDuration[0];
 
-        const byDanger = [...candidates].sort((a, b) => {
-            // Crossing one reported danger can never be compensated by a nicer
-            // neighbourhood score: avoiding explicit alerts is the first rule.
-            if (a.dangerCount !== b.dangerCount) return a.dangerCount - b.dangerCount;
-            const d = compositeDanger(a) - compositeDanger(b);
-            if (Math.abs(d) > 0.01) return d;
-            return a.duration - b.duration; // tie on danger → prefer the quicker
+        // GARANTÍA de dos rutas distintas — con matices para no arruinar la
+        // Inteligente: si NINGÚN candidato difiere de la más rápida, forzamos una
+        // alternativa paralela SOLO en trayectos de ≥10 min. En trayectos cortos
+        // un rodeo forzado se enreda y "deja de ser inteligente", así que ahí se
+        // permite que se solapen. Además solo aceptamos la forzada si NO se alarga
+        // demasiado (≤1,3× la rápida); si el único paralelo es un lío, no se añade.
+        const pool: ScoredR[] = [...candidates];
+        const hasDistinct = pool.some(r => r !== fastestRoute && !routesAreEquivalent(r, fastestRoute));
+        const LONG_ENOUGH_TO_FORCE = 600; // segundos (10 min)
+        if (!hasDistinct && fastestRoute.duration >= LONG_ENOUGH_TO_FORCE) {
+            const forcedSets = await Promise.all(
+                forcedParallelVariants(origin, destination).map(wps => fetchWithWaypoints(wps))
+            );
+            for (const route of forcedSets.flat()) {
+                if (!isValidRoute(route, origin, destination)) continue;
+                // Rechazar rodeos que se enredan: la Inteligente no puede ser mucho
+                // más larga que la rápida solo por ser "distinta".
+                if (route.duration > fastestRoute.duration * 1.3) continue;
+                if (Number.isFinite(directDistance) && route.distance > directDistance * 1.35) continue;
+                if (pool.some(u => routesAreEquivalent(route, u))) continue;
+                const zc = countZoneIntersections(route);
+                pool.push({
+                    ...route,
+                    dangerCount: zc.bad,
+                    goodCount: zc.good,
+                    safety: computeRouteSafetyMetrics(route, authorityAlerts, scoreFeatures),
+                });
+            }
+        }
+
+        const byDanger = [...pool].sort((a, b) => {
+            const h = hardDanger(a) - hardDanger(b);
+            if (Math.abs(h) > 0.01) return h;           // evitar peligro real manda
+            const c = compositeDanger(a) - compositeDanger(b);
+            if (Math.abs(c) > 0.01) return c;           // luego barrio
+            return a.duration - b.duration;             // luego la más rápida
         });
         const safestCandidate = byDanger[0];
 
-        // INTELIGENTE = the passable route with the LOWEST danger. Among several
-        // candidates with equivalent safety, prefer one that is genuinely
-        // distinct from the Rápida so the two cards don't paint the same path.
-        // Explicit danger avoidance always beats cosmetic variety.
-        const safeCandidates = byDanger
-            .filter(r =>
-                r.dangerCount === safestCandidate.dangerCount
-                && compositeDanger(r) <= compositeDanger(safestCandidate) + 1.5
-            )
-            .sort((a, b) => b.duration - a.duration);
-        const distinctSafe = safeCandidates.find(r =>
-            r !== fastestRoute && !routesAreEquivalent(r, fastestRoute)
-        );
-        const safeRoute = distinctSafe || safestCandidate;
+        // Un rodeo SOLO se muestra como "Inteligente" cuando reduce el peligro REAL
+        // de forma apreciable respecto a la más rápida. Si no hay nada que evitar,
+        // no inventamos un camino más largo/retorcido: la ruta más lista ES la
+        // directa. Esto elimina los nudos inútiles y que la "inteligente" sea peor.
+        const MEANINGFUL_GAIN = 3;        // ~ una alerta/zona de peligro evitada
+        const MAX_SMART_DETOUR = 1.35;    // nunca >35% más lenta que la rápida
+        const reducesRealDanger =
+            hardDanger(safestCandidate) <= hardDanger(fastestRoute) - MEANINGFUL_GAIN
+            && !routesAreEquivalent(safestCandidate, fastestRoute)
+            && safestCandidate.duration <= fastestRoute.duration * MAX_SMART_DETOUR;
 
-        // Only two options now: Inteligente (safe) + Rápida (fast).
+        let safeRoute: ScoredRoute;
+        if (reducesRealDanger) {
+            safeRoute = safestCandidate;   // el rodeo compensa: evita peligro real
+        } else {
+            // Nada relevante que evitar, pero SIEMPRE ofrecemos dos rutas distintas
+            // cuando es posible: cogemos la mejor alternativa REAL de Mapbox (sigue
+            // calles, nunca zig-zag), priorizando la más segura y luego la más
+            // corta. Ya están acotadas a ≤1,4× la directa, así que no hay rodeos
+            // absurdos. Solo si Mapbox no devolvió NINGUNA alternativa distinta,
+            // Inteligente = la más rápida (idénticas, inevitable).
+            const distinctAlts = pool
+                .filter(r => r !== fastestRoute && !routesAreEquivalent(r, fastestRoute))
+                .sort((a, b) => {
+                    const h = hardDanger(a) - hardDanger(b);
+                    if (Math.abs(h) > 0.01) return h;           // más segura primero
+                    const c = compositeDanger(a) - compositeDanger(b);
+                    if (Math.abs(c) > 0.01) return c;           // luego mejor barrio
+                    return a.duration - b.duration;             // luego más corta
+                });
+            // La Inteligente NO debe enredarse: si la mejor alternativa distinta es
+            // bastante más larga que la rápida (y no evita peligro real), es mejor
+            // que se solapen que mostrar un rodeo que "deja de ser inteligente".
+            const alt = distinctAlts[0];
+            safeRoute = (alt && alt.duration <= fastestRoute.duration * 1.35)
+                ? alt
+                : fastestRoute;
+        }
+
+        // Solo dos opciones: Inteligente (safe) + Rápida (fast).
         return {
             fast: fastestRoute,
             safe: safeRoute

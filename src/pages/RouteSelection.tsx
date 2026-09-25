@@ -251,7 +251,7 @@ export const RouteSelection: React.FC = () => {
                     time: formatDuration(safeBase.duration),
                     distance: formatDistance(safeBase.distance),
                     distanceMeters: safeBase.distance,
-                    description: isNightMode ? aiAnalysis.description : 'Menor exposición a las alertas detectadas',
+                    description: isNightMode ? aiAnalysis.description : t('route.smart_desc'),
                     extra: safeBase.dangerCount > 0 ? `⚠️ Atraviesa ${safeBase.dangerCount} zona(s) del Ministerio` : 'Fuentes Oficiales / Zonas Seguras',
                     geometry: safeBase.geometry.coordinates as [number, number][]
                 };
@@ -260,7 +260,7 @@ export const RouteSelection: React.FC = () => {
                     time: formatDuration(fastBase.duration),
                     distance: formatDistance(fastBase.distance),
                     distanceMeters: fastBase.distance,
-                    description: fastBase.dangerCount > 0 ? `⚠️ Atraviesa ${fastBase.dangerCount} zona(s) conflictivas` : 'Menor tiempo estimado',
+                    description: fastBase.dangerCount > 0 ? t('route.crosses_conflict', { count: fastBase.dangerCount }) : t('route.fast_desc'),
                     geometry: fastBase.geometry.coordinates as [number, number][]
                 };
 
