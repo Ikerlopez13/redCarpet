@@ -303,10 +303,10 @@ export const Settings: React.FC = () => {
                                         )}
                                     >
                                         <div className={clsx(
-                                            "flex items-center justify-center size-10 rounded-xl bg-white/5 shrink-0",
+                                            "flex items-center justify-center size-11 rounded-xl bg-white/5 shrink-0",
                                             (item as any).iconColor || "text-white/80"
                                         )}>
-                                            <span className="material-symbols-outlined">{item.icon}</span>
+                                            <span className="material-symbols-outlined text-[26px] leading-none">{item.icon}</span>
                                         </div>
                                         <div className="flex flex-col flex-1">
                                             <span className="text-sm font-semibold">{item.label}</span>

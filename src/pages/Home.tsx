@@ -45,6 +45,7 @@ interface UIMember {
     battery: number | null; // null = sin datos (no mostrar 0% falso)
     lastUpdate: string;
     isEmergency?: boolean;
+    emergencyAlertId?: string | null;
     route: { from: string; to: string; eta: string; progress: number } | null;
 }
 
@@ -76,6 +77,10 @@ export const Home: React.FC = () => {
     const viewMemberLocation = (memberId: string) => {
         setShowSuggestions(false);
         const m = familyMembers.find(x => x.id === memberId);
+        if (m?.isEmergency && m.emergencyAlertId) {
+            navigate(`/notifications?alertId=${encodeURIComponent(m.emergencyAlertId)}&media=1`);
+            return;
+        }
         if (m && m.lat && m.lng) {
             // Zoom de calle si está quieto; algo más amplio si se mueve.
             const zoom = m.status === 'moving' ? 15.5 : 16.5;
@@ -157,11 +162,16 @@ export const Home: React.FC = () => {
             setCircleUserIds(relevantUserIds); // alimenta el filtro de la suscripción realtime
             
             // Now fetch dependent requests in parallel
+            // Keep a recently activated SOS visible for 15 minutes even when
+            // its owner already stopped it. This avoids making the incident
+            // disappear from trusted contacts while evidence is uploading.
+            const recentSOSCutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
             const alertsPromise = supabase
                 .from('sos_alerts')
                 .select('*')
                 .in('user_id', relevantUserIds)
-                .eq('status', 'active');
+                .or(`status.eq.active,created_at.gte.${recentSOSCutoff}`)
+                .order('created_at', { ascending: false });
             
             const safeZonesPromise = group ? getSafeZones(group.id) : Promise.resolve([]);
 
@@ -233,7 +243,10 @@ export const Home: React.FC = () => {
                     const uiMembers: UIMember[] = contacts.map((c) => {
                         const isPending = c.status === 'pending' || !c.associated_user_id;
                         const loc = isPending ? undefined : locations.find((l: any) => l.user_id === c.associated_user_id);
-                        const hasActiveAlert = !isPending && alerts.some((a) => a.user_id === c.associated_user_id);
+                        const recentAlert = !isPending
+                            ? alerts.find((a) => a.user_id === c.associated_user_id)
+                            : undefined;
+                        const hasActiveAlert = !!recentAlert;
                         
                         // Location is visible if they are an accepted contact
                         const isLocationHidden = false;
@@ -276,6 +289,7 @@ export const Home: React.FC = () => {
                             battery: (typeof loc?.battery_level === 'number') ? loc.battery_level : null,
                             lastUpdate: timeString,
                             isEmergency: hasActiveAlert,
+                            emergencyAlertId: recentAlert?.id || null,
                             route: null
                         };
                     });
@@ -304,7 +318,7 @@ export const Home: React.FC = () => {
             .on(
                 'postgres_changes',
                 {
-                    event: 'INSERT',
+                    event: '*',
                     schema: 'public',
                     table: 'sos_alerts'
                     // We can't filter by group_id anymore easily since it's user.id or contact's user.id, so we just listen to all and reload data
@@ -317,6 +331,9 @@ export const Home: React.FC = () => {
             )
             .subscribe();
 
+        // Expire the 15-minute visual state even if no database event arrives.
+        const recentSOSRefresh = window.setInterval(() => void loadData(), 30_000);
+
         // Listen for danger zone re-confirmation requests
         const handleZoneCheck = (e: any) => {
             setPendingZoneCheck(e.detail);
@@ -325,6 +342,7 @@ export const Home: React.FC = () => {
 
         return () => {
             supabase.removeChannel(subscription);
+            window.clearInterval(recentSOSRefresh);
             window.removeEventListener('incidence-zone-check', handleZoneCheck);
         };
     }, [user]);
@@ -536,7 +554,7 @@ export const Home: React.FC = () => {
             onClick={handleMapShortcut}
         >
             {isInitialLoading && (
-                <div className="absolute inset-0 z-[10000] flex flex-col items-center justify-center bg-[#0d0d0d] text-white">
+                <div className="fixed inset-0 z-[2147483646] flex flex-col items-center justify-center bg-[#0d0d0d] text-white">
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-[#FF3131]/10 blur-[100px] rounded-full pointer-events-none" />
                     
                     <div className="relative z-10 flex flex-col items-center animate-scale-in">
@@ -1104,7 +1122,7 @@ export const Home: React.FC = () => {
                                         <div className={clsx(
                                             "size-16 rounded-full border-4 flex items-center justify-center text-3xl shadow-lg shrink-0 overflow-hidden",
                                             member.avatarBg,
-                                            member.status === 'moving' ? 'border-primary' : 'border-zinc-700'
+                                            member.isEmergency ? 'border-primary' : member.status === 'moving' ? 'border-primary' : 'border-zinc-700'
                                         )}>
                                             {member.avatarUrl ? (
                                                 <img src={member.avatarUrl} alt={member.name} className="w-full h-full object-cover" />
