@@ -13,6 +13,9 @@ import { SafeZones } from './map/SafeZone';
 import { AuthorityAlerts } from './map/AuthorityAlerts';
 import { BusinessMarkers } from './map/BusinessMarkers';
 import { BusinessDetailModal, type BusinessListing } from './map/BusinessDetailModal';
+import { TouristMarkers } from './map/TouristMarkers';
+import { TouristSpotModal } from './map/TouristSpotModal';
+import type { TouristSpot } from '../data/lleidaTouristSpots';
 import { LOCATIONS } from '../services/directionsService';
 import { getNearbyBusStops, getNearbyMetroStations, type BusStop, type MetroStation } from '../services/tmbService';
 import { getNearbyPOIs, type POI } from '../services/poiService';
@@ -165,6 +168,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
     const [pois, setPois] = useState<POI[]>([]);
     const [incidenceZones, setIncidenceZones] = useState<any[]>([]);
     const [selectedBusiness, setSelectedBusiness] = useState<BusinessListing | null>(null);
+    const [selectedSpot, setSelectedSpot] = useState<TouristSpot | null>(null);
     const [safeZones, setSafeZones] = useState<SafeZone[]>([]);
     const [is3D, setIs3D] = useState(false);
     const [userLocation, setUserLocation] = useState<{ lat: number, lng: number } | null>(null);
@@ -527,6 +531,9 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                 {/* Negocios destacados — pin dorado (se encogen al desampliar) */}
                 <BusinessMarkers zoom={viewState.zoom} onBusinessClick={setSelectedBusiness} />
 
+                {/* Puntos turísticos de la ciudad de Lleida (solo al ampliar) */}
+                <TouristMarkers zoom={viewState.zoom} onSpotClick={setSelectedSpot} />
+
                 {/* Route Lines from Directions API */}
                 {showRoutes && routeGeometry && (
                     <>
@@ -625,6 +632,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
 
             {/* Ficha del negocio al tocar su pin */}
             <BusinessDetailModal business={selectedBusiness} onClose={() => setSelectedBusiness(null)} />
+            <TouristSpotModal spot={selectedSpot} onClose={() => setSelectedSpot(null)} />
         </div>
     );
 };
