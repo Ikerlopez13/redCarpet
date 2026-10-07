@@ -2,6 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.transistorsoft.fetch</string>
+		<string>com.transistorsoft.customtask</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>es</string>
 	<key>CFBundleDisplayName</key>
@@ -27,7 +32,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>30</string>
+	<string>32</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -40,32 +45,27 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>31</string>
+	<string>1</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>We need camera access to stream your journey to your trusted contacts.</string>
+	<string>RedCarpet necesita acceder a la cámara para grabar vídeos SOS y compartirlos con tus contactos de confianza.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>RedCarpet necesita acceder a tus contactos para que puedas seleccionar a tus contactos de confianza rápidamente.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>We need your location to follow your journey in the background for your safety.</string>
+	<string>RedCarpet necesita tu ubicación, también en segundo plano, para compartir tus desplazamientos con tus contactos de confianza y acompañarte durante una alerta SOS.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>We need your location to show you on the map and recommend comfortable routes.</string>
+	<string>RedCarpet necesita tu ubicación para mostrarte en el mapa y recomendarte rutas.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>We need microphone access to record audio during your journey stream.</string>
+	<string>RedCarpet necesita acceder al micrófono para incluir el sonido en las grabaciones SOS que compartes con tus contactos de confianza.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>RedCarpet usa el sensor de movimiento para detectar cuándo te desplazas y optimizar el seguimiento de tu ubicación en segundo plano, ahorrando batería.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>We need permission to save photos and videos from your journey to your library.</string>
+	<string>RedCarpet necesita tu permiso para guardar fotos y vídeos en tu fototeca.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>We need access to your photo library to save journey captures.</string>
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>com.transistorsoft.fetch</string>
-		<string>com.transistorsoft.customtask</string>
-	</array>
+	<string>RedCarpet necesita acceder a tu fototeca para que puedas seleccionar fotos y vídeos.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
