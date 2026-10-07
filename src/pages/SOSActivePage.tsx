@@ -16,24 +16,30 @@ import {
     getActiveSOSSession,
     clearActiveSOSSession,
     isChunkedRecordingActive,
+    executeSOSProtocol,
+    setSOSSelfieVisible,
 } from '../services/sosService';
 import { useAuth } from '../contexts/AuthContext';
-import { ReviewPromptModal } from '../components/ReviewPromptModal';
+import { useSOS } from '../contexts/SOSContext.base';
 
 export const SOSActivePage: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { user, isPremium } = useAuth();
+    const { familyGroup } = useSOS();
 
     // SOS State from Navigation
     const sosState = location.state as {
         alertId?: string;
         reason?: string;
         mode?: 'visible' | 'discrete';
+        autoStartSOS?: boolean;
+        source?: string;
     } | null;
 
     const persistedSOS = getActiveSOSSession();
-    const alertId = sosState?.alertId || persistedSOS?.alertId || null;
+    const initialAlertId = sosState?.alertId || persistedSOS?.alertId || null;
+    const [alertId, setAlertId] = useState<string | null>(initialAlertId);
     const sosMode = sosState?.mode || persistedSOS?.mode || 'visible';
 
     const [isCameraStarted, setIsCameraStarted] = useState(false);
@@ -41,9 +47,6 @@ export const SOSActivePage: React.FC = () => {
     const isCameraStoppingRef = useRef(false);
     const cameraRestartTimerRef = useRef<NodeJS.Timeout | null>(null);
     const [step, setStep] = useState<'active' | 'pin'>('active');
-    const [showReview, setShowReview] = useState(false);
-    const [autoCall112, setAutoCall112] = useState(true);
-    const [show112Dialog, setShow112Dialog] = useState(false);
     
     // PIN State
     const [pinInput, setPinInput] = useState('');
@@ -51,22 +54,25 @@ export const SOSActivePage: React.FC = () => {
     const [correctPin, setCorrectPin] = useState('0000');
 
     useEffect(() => {
+        // The selfie is a native overlay above WKWebView; hide it completely
+        // while the PIN keypad is displayed.
+        void setSOSSelfieVisible(step === 'active' && sosMode === 'visible');
+    }, [step, sosMode]);
+
+    useEffect(() => {
         const loadConfig = async () => {
             const { value: localPin } = await Preferences.get({ key: 'SOS_PIN' });
             const { value: localConfig } = await Preferences.get({ key: 'sos_config' });
             let parsedPin = '';
-            let parsedAutoCall112 = true;
             if (localConfig) {
                 try {
                     const parsed = JSON.parse(localConfig);
                     parsedPin = parsed.pin || '';
-                    parsedAutoCall112 = parsed.autoCall112 !== false;
                 } catch {}
             }
             const pin = user?.profile?.sos_pin || localPin || parsedPin || '0000';
-            console.log('[SOSActivePage] PIN loaded:', pin, '| autoCall112:', parsedAutoCall112);
+            console.log('[SOSActivePage] PIN loaded');
             setCorrectPin(pin);
-            setAutoCall112(parsedAutoCall112);
         };
         loadConfig();
     }, [user]);
@@ -136,18 +142,10 @@ export const SOSActivePage: React.FC = () => {
 
         const initSOS = async () => {
             // Load all preferences at once to avoid race conditions
-            const [{ value: decoyVal }, { value: localConfig }] = await Promise.all([
-                Preferences.get({ key: 'DECOY_TYPE' }),
-                Preferences.get({ key: 'sos_config' })
-            ]);
+            const { value: decoyVal } = await Preferences.get({ key: 'DECOY_TYPE' });
 
             if (decoyVal) setDecoyType(decoyVal as any);
 
-            let call112 = true;
-            if (localConfig) {
-                try { call112 = JSON.parse(localConfig).autoCall112 !== false; } catch {}
-            }
-            setAutoCall112(call112);
 
             // 1. Start Native Preview immediately. Delaying this left a short
             // window where navigating away could create an alert without ever
@@ -156,7 +154,7 @@ export const SOSActivePage: React.FC = () => {
                 isCameraStartingRef.current = true;
                 let previewOk = false;
                 try {
-                    previewOk = await startSOSPreview();
+                    previewOk = await startSOSPreview({ selfieVisible: sosMode === 'visible' });
                 } finally {
                     isCameraStartingRef.current = false;
                 }
@@ -166,35 +164,43 @@ export const SOSActivePage: React.FC = () => {
                 if (previewOk) {
                     setTimeout(() => {
                         setIsCameraStarted(true);
+                        document.documentElement.classList.add('sos-mode-active');
                         document.body.classList.add('sos-mode-active');
-                    }, 300);
+                    }, 50);
                 }
             }
 
-            // 2. Start Recording por segmentos (vídeo .mp4 + audio .m4a cada chunk,
+            // 2. When the hold animation brought us directly here, create the
+            // alert in-place. This keeps the camera UI visible throughout and
+            // avoids the old intermediate activation page entirely.
+            let recordingAlertId = alertId;
+            if (user && !recordingAlertId && sosState?.autoStartSOS) {
+                try {
+                    const { getFamilyGroup, createFamilyGroup } = await import('../services/familyService');
+                    let group = familyGroup || await getFamilyGroup(user.id);
+                    if (!group) {
+                        const created = await createFamilyGroup('Mi Círculo', 'parental', user.id);
+                        if (created.error || !created.group) throw new Error(created.error || 'No se pudo crear el círculo');
+                        group = created.group;
+                    }
+                    const result = await executeSOSProtocol(user.id, group.id, 'security');
+                    if (result.error || !result.alert) throw new Error(result.error || 'No se pudo activar el SOS');
+                    recordingAlertId = result.alert.id;
+                    setAlertId(recordingAlertId);
+                    saveActiveSOSSession({ alertId: recordingAlertId, reason: 'security', mode: sosMode });
+                } catch (activationError) {
+                    console.error('[SOS-Active-Page] Background activation failed:', activationError);
+                }
+            }
+
+            // 3. Start Recording por segmentos (vídeo .mp4 + audio .m4a cada chunk,
             //    subidos al bucket privado según se graban)
-            if (user && alertId) {
-                startChunkedRecording(user.id, alertId, isPremium).catch(console.error);
+            if (user && recordingAlertId) {
+                startChunkedRecording(user.id, recordingAlertId, isPremium).catch(console.error);
             }
 
-            // 3. Llamada al 112.
-            // Android: NO se marca automáticamente. Se muestra un diálogo in-app
-            // "¿Quieres llamar al 112?" (Sí/No). El protocolo SOS ya está corriendo
-            // (contactos + grabación); el diálogo solo decide si además se llama.
-            // iOS: mantiene el auto-marcado a los 10s si autoCall112 está activo.
-            if (call112) {
-                if (Capacitor.getPlatform() === 'android') {
-                    setShow112Dialog(true);
-                } else {
-                    const timer = setTimeout(() => {
-                        if (step === 'active') {
-                            console.log('🚨 Auto-calling 112 after 10s timeout');
-                            window.location.href = 'tel:112';
-                        }
-                    }, 10000);
-                    (window as any)._sos112Timer = timer;
-                }
-            }
+            // RedCarpet alerts trusted contacts; it never claims that emergency
+            // services were contacted automatically.
         };
 
         let appStateListener: any = null;
@@ -221,8 +227,11 @@ export const SOSActivePage: React.FC = () => {
                                 if (isCameraStartingRef.current) return;
                                 isCameraStartingRef.current = true;
                                 try {
-                                    const ok = await startSOSPreview();
-                                    if (!ok) document.body.classList.remove('sos-mode-active');
+                                    const ok = await startSOSPreview({ selfieVisible: sosMode === 'visible' });
+                                    if (!ok) {
+                                        document.documentElement.classList.remove('sos-mode-active');
+                                        document.body.classList.remove('sos-mode-active');
+                                    }
                                 } finally {
                                     isCameraStartingRef.current = false;
                                 }
@@ -268,6 +277,7 @@ export const SOSActivePage: React.FC = () => {
             clearTimeout(cameraRestartTimerRef.current);
             cameraRestartTimerRef.current = null;
         }
+        document.documentElement.classList.remove('sos-mode-active');
         document.body.classList.remove('sos-mode-active');
         if (Capacitor.isNativePlatform() && stopPreview) {
             // Wait for any in-progress operations
@@ -336,17 +346,9 @@ export const SOSActivePage: React.FC = () => {
 
         clearActiveSOSSession();
         await cleanAll(true);
-        
-        const { value } = await Preferences.get({ key: 'HAS_RATED_APP' });
-        if (!value) {
-            setShowReview(true);
-        } else {
-            navigate('/');
-        }
-    };
 
-    const handleReviewClose = () => {
-        setShowReview(false);
+        // No pedimos valoración tras un SOS (momento sensible).
+        // El usuario puede valorar manualmente desde Ajustes.
         navigate('/');
     };
 
@@ -357,34 +359,6 @@ export const SOSActivePage: React.FC = () => {
         )}>
             {/* Native Camera Container (Placeholder for z-index ref) */}
             <div id="sos-native-preview" className="fixed inset-0 z-0 pointer-events-none" />
-
-            {/* Diálogo in-app de llamada al 112 (solo Android). No saca al usuario de
-                la app; el protocolo SOS ya está corriendo, esto solo decide la llamada. */}
-            {show112Dialog && (
-                <div className="fixed inset-0 z-[120] flex items-center justify-center p-6 bg-black/80 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-[340px] bg-[#141414] border border-white/10 rounded-3xl p-7 text-center shadow-2xl">
-                        <div className="size-16 rounded-2xl bg-red-600/20 border border-red-500/30 flex items-center justify-center mx-auto mb-5">
-                            <Phone size={30} className="text-red-500" />
-                        </div>
-                        <h2 className="text-2xl font-black text-white mb-2">¿Quieres llamar al 112?</h2>
-                        <p className="text-white/50 text-sm mb-7">Se abrirá el marcador para llamar a emergencias.</p>
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => setShow112Dialog(false)}
-                                className="flex-1 h-14 rounded-2xl bg-white/10 text-white font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
-                            >
-                                No
-                            </button>
-                            <button
-                                onClick={() => { setShow112Dialog(false); window.location.href = 'tel:112'; }}
-                                className="flex-1 h-14 rounded-2xl bg-red-600 text-white font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
-                            >
-                                Sí
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
 
             {step === 'active' && (
                 sosMode === 'discrete' ? (
@@ -535,18 +509,10 @@ export const SOSActivePage: React.FC = () => {
                             <div className="space-y-4">
                                 <div>
                                     <h1 className="text-4xl font-black text-white uppercase tracking-tighter leading-none mb-1">PROTOCOLO ACTIVO</h1>
-                                    <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest">Sincronizando con autoridades...</p>
+                                    <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest">Protección y seguimiento en curso</p>
                                 </div>
 
                                 <div className="flex flex-col gap-3 bg-black/40 backdrop-blur-xl border border-white/5 rounded-[2.5rem] p-6 max-w-[320px] mx-auto shadow-2xl">
-                                    {autoCall112 && (
-                                    <div className="flex items-center gap-3 animate-fade-in" style={{ animationDelay: '200ms' }}>
-                                        <div className="size-5 rounded-full bg-red-500 flex items-center justify-center shadow-[0_0_10px_rgba(239,68,68,0.5)]">
-                                            <span className="text-[10px] text-white font-black">📞</span>
-                                        </div>
-                                        <p className="text-[11px] font-black text-white uppercase tracking-widest">LLAMANDO AL 112...</p>
-                                    </div>
-                                    )}
                                     <div className="flex items-center gap-3 animate-fade-in" style={{ animationDelay: '400ms' }}>
                                         <div className="size-5 rounded-full bg-green-500 flex items-center justify-center shadow-[0_0_10px_rgba(34,197,94,0.5)]">
                                             <span className="text-[10px] text-black font-black">✓</span>
@@ -693,7 +659,6 @@ export const SOSActivePage: React.FC = () => {
                 </div>
             )}
 
-            <ReviewPromptModal isOpen={showReview} onClose={handleReviewClose} />
         </div>
     );
 };
