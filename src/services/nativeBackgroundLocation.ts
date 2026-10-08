@@ -1,19 +1,18 @@
-// Tracking de ubicación en 2º plano estilo Life360, con subida HTTP NATIVA.
-// Usa @transistorsoft/capacitor-background-geolocation en iOS **y** Android.
-//
-// A diferencia del plugin community (que sube en JavaScript y muere cuando la app
-// se cierra), Transistor postea cada ubicación en código NATIVO a la Edge Function
-// `ingest-location` de Supabase, con `stopOnTerminate:false` + `startOnBoot:true`,
-// así que sigue reportando aunque el usuario cierre la app o reinicie el móvil.
-//
-// Autenticación: token de dispositivo de LARGA VIDA (get_or_create_location_token),
-// no el JWT — porque el JWT caduca y con la app cerrada no hay quien lo refresque.
+import { startForegroundLocationRefresh } from './foregroundLocationRefresh';
+// Native HTTP location tracking for iOS and Android. OS permissions and
+// lifecycle restrictions still apply; force-stop is not guaranteed to recover.
 
 import { Capacitor } from '@capacitor/core';
 import { supabase } from './supabaseClient';
+import { withLocationDisclosure } from './locationDisclosureService';
+import { getLocationLevel } from './locationPermissionService';
+import i18n from '../i18n';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+
+let lastHttpStatus: number | null = null;
+let lastUploadAt: string | null = null;
 
 export interface NativeTrackingHandle {
     stop: () => Promise<void>;
@@ -23,24 +22,44 @@ export async function startNativeTracking(
     _userId: string,
     onUpdate?: (pos: any) => void,
 ): Promise<NativeTrackingHandle | null> {
+    let BG: any;
+    let locationSub: any;
+    let httpSub: any;
+    let stopForegroundRefresh: (() => Promise<void>) | undefined;
+    let lastNativeFixAt = 0;
     try {
         const mod: any = await import('@transistorsoft/capacitor-background-geolocation');
-        const BG = mod.default ?? mod;
-
-        // Token de dispositivo (lo crea si no existe). Sin él no podemos subir.
-        const { data: token, error: tokenError } = await supabase.rpc('get_or_create_location_token');
-        if (tokenError || !token) {
-            console.warn('[BG] no se pudo obtener el token de dispositivo:', tokenError?.message);
-            return null;
-        }
+        BG = mod.default ?? mod;
 
         const url = `${SUPABASE_URL}/functions/v1/ingest-location`;
+        const persisted = await BG.getState();
+        lastHttpStatus = null; lastUploadAt = null;
+        if (persisted.extras?.rcUserId && persisted.extras.rcUserId !== _userId) {
+            // A queued fix belongs to its original account, not the next login.
+            await BG.stop();
+            await BG.destroyLocations();
+        }
+        // Only reuse a persisted credential for the same signed-in account/backend.
+        const persistedToken = persisted.extras?.rcUserId === _userId && persisted.url === url
+            ? persisted.headers?.['x-rc-device-token'] : null;
+        let token: string | null = typeof persistedToken === 'string' ? persistedToken : null;
+        if (!token) {
+            const result = await supabase.rpc('get_or_create_location_token');
+            if (result.error || typeof result.data !== 'string' || !result.data) {
+                // Do not leave a previous account's native uploader running.
+                await BG.stop();
+                return null;
+            }
+            token = result.data;
+        }
+
         const isAndroid = Capacitor.getPlatform() === 'android';
 
         // Actualiza el mapa en vivo cuando la app está abierta.
-        const locationSub = BG.onLocation(
+        const attachListener = () => { locationSub = BG.onLocation(
             (location: any) => {
                 if (!location?.coords) return;
+                lastNativeFixAt = Date.parse(location.timestamp) || 0;
                 onUpdate?.({
                     coords: {
                         latitude: location.coords.latitude,
@@ -57,76 +76,138 @@ export async function startNativeTracking(
             (err: any) => console.warn('[BG] location error', err),
         );
 
-        const state = await BG.ready({
-            // ---- Precisión / frecuencia ----
-            desiredAccuracy: BG.DESIRED_ACCURACY_HIGH,
-            distanceFilter: 50,               // metros mínimos entre reportes
-            locationUpdateInterval: 15_000,   // (Android) intervalo objetivo
-            fastestLocationUpdateInterval: 10_000,
-
-            // ---- Persistencia / arranque ----
-            stopOnTerminate: false,           // sigue tras cerrar la app
-            startOnBoot: true,                // rearranca tras reiniciar el móvil
-            enableHeadless: true,             // (Android) eventos con la app muerta
-            heartbeatInterval: 60,            // latido periódico
-
-            // ---- Subida HTTP nativa (la clave de todo) ----
-            url,
-            httpRootProperty: '.',            // postea el objeto location en la raíz
-            autoSync: true,                   // sube en cuanto tiene una ubicación
-            autoSyncThreshold: 0,
-            batchSync: false,
-            maxDaysToPersist: 7,              // cola offline: reintenta al recuperar red
-            maxRecordsToPersist: 10_000,
-            headers: {
-                Authorization: `Bearer ${ANON}`, // pasa el gateway (verify_jwt)
-                apikey: ANON,
-                'x-rc-device-token': token,       // auth real en el Edge Function
-            },
-
-            // ---- Permisos ----
-            locationAuthorizationRequest: 'Always',
-            backgroundPermissionRationale: {
-                title: 'Permitir ubicación "Siempre"',
-                message:
-                    'RedCarpet necesita tu ubicación en segundo plano para seguir tu ' +
-                    'trayecto y avisar a tus contactos de confianza aunque la app esté cerrada.',
-                positiveAction: 'Cambiar a "Permitir siempre"',
-            },
-
-            // ---- iOS ----
-            stopTimeout: 5,
-            pausesLocationUpdatesAutomatically: false,
-            activityType: BG.ACTIVITY_TYPE_OTHER_NAVIGATION,
-
-            // ---- Android: foreground service persistente ----
-            foregroundService: true,
-            notification: {
-                title: 'RedCarpet activo',
-                text: 'Rastreando tu ubicación para tu seguridad.',
-                sticky: true,
-            },
-            // Pide desactivar la optimización de batería (si no, Android mata el servicio)
-            ...(isAndroid ? { enableTimestampMeta: true } : {}),
-
-            debug: false,
-            logLevel: BG.LOG_LEVEL_OFF,
-        });
-
-        if (!state.enabled) {
-            await BG.start();
-        }
-        return {
-            stop: async () => {
-                try {
-                    locationSub?.remove?.();
-                    await BG.stop();
-                    await BG.removeListeners();
-                } catch { /* noop */ }
-            },
         };
+        return await withLocationDisclosure('background', async () => (await getLocationLevel()) !== 'always', async () => {
+            attachListener();
+            httpSub = BG.onHttp((event: { success: boolean; status: number }) => {
+                lastHttpStatus = event.status;
+                if (event.success) lastUploadAt = new Date().toISOString();
+            });
+            const state = await BG.ready({
+                // ---- Precisión / frecuencia ----
+                desiredAccuracy: BG.DESIRED_ACCURACY_HIGH,
+                distanceFilter: 25, // Movement-driven updates; stationary devices let GPS sleep
+                locationUpdateInterval: 15_000,   // (Android) intervalo objetivo
+                fastestLocationUpdateInterval: 10_000,
+
+                // ---- Persistencia / arranque ----
+                stopOnTerminate: false,           // sigue tras cerrar la app
+                startOnBoot: true,                // rearranca tras reiniciar el móvil
+                enableHeadless: true,             // (Android) eventos con la app muerta
+                preventSuspend: false, // Let iOS suspend JavaScript; native motion tracking continues
+
+                // ---- Subida HTTP nativa (la clave de todo) ----
+                url,
+                extras: { rcUserId: _userId },
+                httpRootProperty: '.',            // postea el objeto location en la raíz
+                autoSync: true,                   // sube en cuanto tiene una ubicación
+                autoSyncThreshold: 0,
+                batchSync: false,
+                maxDaysToPersist: 7,              // cola offline: reintenta al recuperar red
+                maxRecordsToPersist: 10_000,
+                headers: {
+                    Authorization: `Bearer ${ANON}`, // pasa el gateway (verify_jwt)
+                    apikey: ANON,
+                    'x-rc-device-token': token,       // auth real en el Edge Function
+                },
+
+                // ---- Permisos ----
+                locationAuthorizationRequest: 'Always',
+                locationAuthorizationAlert: {
+                    titleWhenNotEnabled: i18n.t('location_authorization_alert.title_disabled'),
+                    titleWhenOff: i18n.t('location_authorization_alert.title_off'),
+                    instructions: i18n.t('location_authorization_alert.instructions'),
+                    settingsButton: i18n.t('location_authorization_alert.settings'),
+                    cancelButton: i18n.t('location_authorization_alert.cancel'),
+                },
+                showsBackgroundLocationIndicator: true,
+                disableElasticity: false,
+                backgroundPermissionRationale: {
+                    title: i18n.t('location_disclosure.background_title'),
+                    message: `${i18n.t('location_disclosure.background_body')} ${i18n.t('location_disclosure.background_control')}`,
+                    positiveAction: i18n.t('location_disclosure.accept'),
+                    negativeAction: i18n.t('location_disclosure.decline'),
+                },
+
+                // ---- iOS ----
+                stopTimeout: 2, // min quieto antes de dormir el GPS (bajo = más ahorro)
+                pausesLocationUpdatesAutomatically: true,
+                disableStopDetection: false,
+                disableMotionActivityUpdates: false,
+                // OTHER (no OTHER_NAVIGATION): deja a iOS pausar el GPS cuando el
+                // usuario está quieto. Navigation mantenía el GPS a tope en modo
+                // "ruta" permanente → batería a cero. Seguimos rastreando movimiento
+                // y con la app cerrada, pero el dispositivo quieto no consume.
+                activityType: BG.ACTIVITY_TYPE_OTHER,
+
+                // ---- Android: foreground service persistente ----
+                foregroundService: true,
+                notification: {
+                    title: 'RedCarpet activo',
+                    text: 'Rastreando tu ubicación para tu seguridad.',
+                    sticky: true,
+                },
+                // Include timestamp metadata on Android.
+                ...(isAndroid ? { enableTimestampMeta: true } : {}),
+
+                debug: false,
+                logLevel: BG.LOG_LEVEL_OFF,
+            });
+
+            // An already-enabled SDK does not repeat start's authorization flow.
+            // Explicitly request the upgrade, within the accepted disclosure.
+            if (await getLocationLevel() !== 'always') await BG.requestPermission();
+            if (!state.enabled) {
+                await BG.start();
+            }
+            // Stationary mode has no distance events. While visible, confirm fresh
+            // coordinates through the SAME native uploader, never fake timestamps.
+            stopForegroundRefresh = await startForegroundLocationRefresh(async () => {
+                if (Date.now() - lastNativeFixAt < 12_000) return;
+                await BG.getCurrentPosition({ samples: 1, persist: true, maximumAge: 0, timeout: 15 });
+            });
+            return {
+                stop: async () => {
+                    try {
+                        await stopForegroundRefresh?.();
+                        httpSub?.remove?.();
+                        locationSub?.remove?.();
+                        await BG.stop();
+                        await BG.removeListeners();
+                    } catch { /* noop */ }
+                },
+            };
+        });
     } catch (e) {
+        await stopForegroundRefresh?.();
+        httpSub?.remove?.();
+        locationSub?.remove?.();
+        // Also stop an enabled SDK left over from an earlier session/build.
+        if (BG) await BG.stop().catch(() => {});
         console.warn('[BG] init nativa fallida:', e);
         return null;
     }
+}
+
+// Navigation changes spatial precision, never keeps JavaScript awake.
+export async function setNativeNavigationTracking(active: boolean): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+        const mod: any = await import('@transistorsoft/capacitor-background-geolocation');
+        const bg = mod.default ?? mod;
+        const state = await bg.getState();
+        if (state.enabled) await bg.setConfig({ preventSuspend: false, distanceFilter: active ? 10 : 25 });
+    } catch { /* A navigation must not start or request permissions by itself here. */ }
+}
+
+/** Read-only diagnostics. Never returns persisted tokens, headers or coordinates. */
+export async function getNativeTrackingStatus() {
+    const mod: any = await import('@transistorsoft/capacitor-background-geolocation');
+    const bg = mod.default ?? mod;
+    const [state, provider, pending, permission] = await Promise.all([
+        bg.getState(), bg.getProviderState(), bg.getCount(), getLocationLevel(),
+    ]);
+    return { enabled: !!state.enabled, permission, locationEnabled: !!provider.enabled,
+        precise: provider.accuracyAuthorization === undefined ? null : provider.accuracyAuthorization === bg.ACCURACY_AUTHORIZATION_FULL,
+        pending: Number(pending), lastHttpStatus, lastUploadAt };
 }
