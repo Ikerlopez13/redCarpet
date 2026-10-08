@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Map, Settings, BatteryFull, Wifi, Signal, Users, Crown, ShieldAlert } from 'lucide-react';
@@ -7,6 +7,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSOS } from '../../contexts/SOSContext';
 
 import { Capacitor } from '@capacitor/core';
+import { startSOSPreview, stopSOSPreview } from '../../services/sosService';
+import { AppLoader } from './AppLoader';
 
 // Simple Error Boundary for Native Debugging
 class ErrorBoundary extends React.Component<{ children: React.ReactNode, t?: any }, { hasError: boolean, error: any }> {
@@ -49,6 +51,10 @@ export const MobileShell: React.FC = () => {
     const isNative = Capacitor.isNativePlatform();
     const isFullScreenRoute = ['/navigate', '/transit-navigate'].includes(location.pathname);
 
+    // Do not mount the shell or bottom-nav at all while authentication restores.
+    // This removes the one-frame flash of its text beneath the startup loader.
+    if (isAuthLoading) return <AppLoader />;
+
     // If native (iOS/Android), disable the mock shell and render full screen
     if (isNative) {
         const isEmergencyLive = location.pathname === '/emergency-live';
@@ -61,7 +67,9 @@ export const MobileShell: React.FC = () => {
                 {/* Content Area */}
                 <div className={clsx(
                     "flex-1 overflow-y-auto no-scrollbar relative flex flex-col",
-                    !isFullScreenRoute && "pt-safe-top",
+                    // El mapa ('/') se extiende bajo la isla/Dynamic Island (más mapa visible).
+                    // Su buscador y controles ya compensan la safe-area por su cuenta.
+                    !isFullScreenRoute && location.pathname !== '/' && "pt-safe-top",
                     isEmergencyLive ? "bg-transparent" : "bg-background-dark",
                     !['/login', '/onboarding'].includes(location.pathname) && !isFullScreenRoute && "pb-[84px] pb-safe-bottom"
                 )}>
@@ -168,6 +176,152 @@ const BottomNav = () => {
     const { user } = useAuth();
     const { openSOSModal } = useSOS();
     const [isActivating, setIsActivating] = useState(false);
+    const holdFrameRef = useRef<number | null>(null);
+    const holdAnimationRef = useRef<Animation | null>(null);
+    const holdContentAnimationRef = useRef<Animation | null>(null);
+    const hapticTimersRef = useRef<number[]>([]);
+    const holdTriggeredRef = useRef(false);
+    const activeSOSRef = useRef<Record<string, unknown> | null>(null);
+    const cameraPrewarmRef = useRef<Promise<boolean> | null>(null);
+    const expansionRef = useRef<HTMLDivElement>(null);
+    const holdContentRef = useRef<HTMLDivElement>(null);
+    const holdCopyRef = useRef<HTMLParagraphElement>(null);
+
+    const resetSOSHoldVisuals = () => {
+        holdAnimationRef.current?.cancel();
+        holdAnimationRef.current = null;
+        holdContentAnimationRef.current?.cancel();
+        holdContentAnimationRef.current = null;
+        hapticTimersRef.current.forEach(window.clearTimeout);
+        hapticTimersRef.current = [];
+        if (expansionRef.current) {
+            expansionRef.current.style.transform = 'translate3d(-50%, 0, 0) scale(1)';
+        }
+        if (holdCopyRef.current) {
+            holdCopyRef.current.textContent = 'Mantén pulsado para activar SOS';
+        }
+        setIsActivating(false);
+    };
+
+    const cancelSOSHold = () => {
+        // Releasing after the animation completed is NOT a cancellation. The
+        // previous delayed reset changed this flag too early, so pointer-up
+        // stopped the already-running camera and the native view turned white.
+        if (holdTriggeredRef.current) {
+            cameraPrewarmRef.current = null;
+            resetSOSHoldVisuals();
+            return;
+        }
+        if (holdFrameRef.current !== null) cancelAnimationFrame(holdFrameRef.current);
+        holdFrameRef.current = null;
+        resetSOSHoldVisuals();
+        if (cameraPrewarmRef.current) {
+            cameraPrewarmRef.current = null;
+            void stopSOSPreview();
+        }
+    };
+
+    const completeSOSHold = () => {
+        if (holdTriggeredRef.current) return;
+        holdTriggeredRef.current = true;
+        holdFrameRef.current = null;
+        if (holdCopyRef.current) holdCopyRef.current.textContent = 'SOS activado';
+        if (Capacitor.isNativePlatform()) {
+            void import('@capacitor/haptics').then(({ Haptics, NotificationType }) =>
+                Haptics.notification({ type: NotificationType.Success })
+            ).catch(() => {});
+        }
+        const activeSOS = activeSOSRef.current;
+        if (activeSOS?.alertId) {
+            navigate('/emergency-live', { state: activeSOS });
+        } else {
+            // Open the recording UI immediately. The alert is created from the
+            // live page so the user never sees the intermediate SOS screen.
+            void (cameraPrewarmRef.current || startSOSPreview({ selfieVisible: false }));
+            navigate('/emergency-live', {
+                state: {
+                    autoStartSOS: true,
+                    source: 'bottom-nav-hold',
+                    reason: 'security',
+                    mode: 'visible',
+                },
+                replace: true,
+            });
+        }
+        window.setTimeout(() => {
+            resetSOSHoldVisuals();
+        }, 160);
+    };
+
+    const startSOSHold = () => {
+        if (isActivating) return;
+        // Load the recording screen during the hold so completing the gesture
+        // does not reveal a loading/intermediate frame before the camera UI.
+        void import('../../pages/SOSActivePage');
+        // Camera startup runs behind the hold animation. It is not made visible
+        // here; by completion the native plugin has normally received both first
+        // frames, making the transition into recording effectively immediate.
+        cameraPrewarmRef.current = startSOSPreview({ selfieVisible: false });
+        activeSOSRef.current = null;
+        try {
+            const raw = localStorage.getItem('redcarpet_active_sos');
+            const active = raw ? JSON.parse(raw) : null;
+            if (active?.alertId) activeSOSRef.current = active;
+        } catch {}
+
+        setIsActivating(true);
+        holdTriggeredRef.current = false;
+        const duration = 1800;
+        // Wait until React has mounted the overlay, then hand the whole expansion
+        // to Web Animations. WKWebView composites this continuously on the GPU.
+        holdFrameRef.current = requestAnimationFrame(() => {
+            holdFrameRef.current = requestAnimationFrame(() => {
+                const element = expansionRef.current;
+                if (!element || holdTriggeredRef.current) return;
+                const animation = element.animate([
+                    { transform: 'translate3d(-50%, 0, 0) scale(1)' },
+                    { transform: 'translate3d(-50%, 0, 0) scale(3.2)', offset: 0.38 },
+                    { transform: 'translate3d(-50%, 0, 0) scale(41)' }
+                ], {
+                    duration,
+                    easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+                    fill: 'forwards'
+                });
+                holdAnimationRef.current = animation;
+                animation.onfinish = completeSOSHold;
+
+                if (holdContentRef.current) {
+                    holdContentAnimationRef.current = holdContentRef.current.animate([
+                        { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.96)' },
+                        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+                    ], {
+                        duration: 320,
+                        delay: 90,
+                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                        fill: 'both'
+                    });
+                }
+            });
+        });
+
+        if (Capacitor.isNativePlatform()) {
+            [260, 540, 800, 1030, 1240, 1420, 1580, 1710].forEach((delay, index) => {
+                hapticTimersRef.current.push(window.setTimeout(() => {
+                    if (holdAnimationRef.current?.playState !== 'running') return;
+                    void import('@capacitor/haptics').then(({ Haptics, ImpactStyle }) =>
+                        Haptics.impact({ style: index >= 5 ? ImpactStyle.Heavy : ImpactStyle.Medium })
+                    ).catch(() => {});
+                }, delay));
+            });
+        }
+    };
+
+    useEffect(() => () => {
+        if (holdFrameRef.current !== null) cancelAnimationFrame(holdFrameRef.current);
+        holdAnimationRef.current?.cancel();
+        holdContentAnimationRef.current?.cancel();
+        hapticTimersRef.current.forEach(window.clearTimeout);
+    }, []);
 
     const tabs = [
         { icon: Map, label: t('nav.map'), path: '/' },
@@ -178,7 +332,31 @@ const BottomNav = () => {
     ];
 
     return (
-        <div className="h-[84px] w-full bg-background-dark/80 backdrop-blur-xl border-t border-white/5 grid grid-cols-5 items-center px-2 pb-4 pt-2 z-40 absolute bottom-0 shadow-[0_-10px_20px_rgba(0,0,0,0.4)]">
+        <>
+        {isActivating && (
+            <div className="fixed inset-0 z-[9999] pointer-events-none flex items-center justify-center overflow-hidden">
+                <div
+                    ref={expansionRef}
+                    className="absolute left-1/2 bottom-[46px] size-16 rounded-full bg-[#ff3131]"
+                    style={{
+                        transform: 'translate3d(-50%, 0, 0) scale(1)',
+                        transformOrigin: 'center center',
+                        willChange: 'transform',
+                        backfaceVisibility: 'hidden'
+                    }}
+                />
+                <div ref={holdContentRef} className="relative z-10 text-center text-white px-8 will-change-transform">
+                    <ShieldAlert className="mx-auto mb-4" size={42} />
+                    <p ref={holdCopyRef} className="text-xl font-black uppercase tracking-tight">
+                        Mantén pulsado para activar SOS
+                    </p>
+                    <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.25em] text-white/70">
+                        Suelta para cancelar
+                    </p>
+                </div>
+            </div>
+        )}
+        <div className="redcarpet-bottom-nav h-[84px] w-full bg-background-dark/80 backdrop-blur-xl border-t border-white/5 grid grid-cols-5 items-center px-2 pb-4 pt-2 z-40 absolute bottom-0 shadow-[0_-10px_20px_rgba(0,0,0,0.4)]">
             {tabs.map((tab) => {
                 const isSOS = tab.path === '/emergency';
                 const isActive = location.pathname === tab.path || (isSOS && location.pathname === '/emergency-live');
@@ -186,23 +364,20 @@ const BottomNav = () => {
                 return (
                     <button
                         key={tab.path}
+                        onPointerDown={isSOS ? startSOSHold : undefined}
+                        onPointerUp={isSOS ? cancelSOSHold : undefined}
+                        onPointerCancel={isSOS ? cancelSOSHold : undefined}
+                        onContextMenu={isSOS ? (event) => event.preventDefault() : undefined}
                         onClick={() => {
                             if (isSOS) {
-                                try {
-                                    const raw = localStorage.getItem('redcarpet_active_sos');
-                                    const active = raw ? JSON.parse(raw) : null;
-                                    if (active?.alertId) {
-                                        navigate('/emergency-live', { state: active });
-                                        return;
-                                    }
-                                } catch {}
+                                return;
                             }
                             navigate(tab.path);
                         }}
                         className={clsx(
                             "flex flex-col items-center gap-1 transition-all relative",
                             isActive ? "text-primary" : (isSOS ? "text-red-500" : "text-slate-500 hover:text-slate-300"),
-                            isSOS && "scale-110"
+                            isSOS && "scale-110 touch-none select-none"
                         )}
                     >
                         <div className={clsx(
@@ -230,5 +405,6 @@ const BottomNav = () => {
                 );
             })}
         </div>
+        </>
     );
 };

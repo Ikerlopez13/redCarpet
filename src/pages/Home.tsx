@@ -1,3 +1,5 @@
+import { App } from '@capacitor/app';
+import { keepNewerLocation } from '../utils/locationFreshness';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../services/supabaseClient';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +46,7 @@ interface UIMember {
     speed: string | null;
     battery: number | null; // null = sin datos (no mostrar 0% falso)
     lastUpdate: string;
+    lastLocationAt?: string;
     isEmergency?: boolean;
     emergencyAlertId?: string | null;
     route: { from: string; to: string; eta: string; progress: number } | null;
@@ -54,6 +57,16 @@ export const Home: React.FC = () => {
     const { t } = useTranslation();
     const { user, isPremium, refreshProfile } = useAuth();
     const { openSOSModal, openPaywall } = useSOS();
+
+    const [locationClock, setLocationClock] = useState(Date.now());
+    useEffect(() => { const timer = setInterval(() => setLocationClock(Date.now()), 30_000); return () => clearInterval(timer); }, []);
+    const locationAge = (member: UIMember) => {
+        if (!member.lastLocationAt) return member.lastUpdate;
+        const at = new Date(member.lastLocationAt);
+        if (!Number.isFinite(at.getTime())) return t('common.no_data');
+        const minutes = Math.max(0, Math.floor((locationClock - at.getTime()) / 60_000));
+        return t('location_freshness.updated', { time: at.toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), minutes });
+    };
 
     // Estados
     const [familyMembers, setFamilyMembers] = useState<UIMember[]>([]);
@@ -159,7 +172,7 @@ export const Home: React.FC = () => {
 
             const acceptedContacts = contacts.filter(c => c.status === 'accepted' && c.associated_user_id);
             const relevantUserIds = [user.id, ...acceptedContacts.map(c => c.associated_user_id as string)];
-            setCircleUserIds(relevantUserIds); // alimenta el filtro de la suscripción realtime
+            setCircleUserIds(previous => previous.length === relevantUserIds.length && previous.every((id, index) => id === relevantUserIds[index]) ? previous : relevantUserIds); // alimenta el filtro de la suscripción realtime
             
             // Now fetch dependent requests in parallel
             // Keep a recently activated SOS visible for 15 minutes even when
@@ -288,6 +301,7 @@ export const Home: React.FC = () => {
                             speed: loc?.speed ? `${Math.round(loc.speed)} km/h` : null,
                             battery: (typeof loc?.battery_level === 'number') ? loc.battery_level : null,
                             lastUpdate: timeString,
+                            lastLocationAt: loc?.created_at,
                             isEmergency: hasActiveAlert,
                             emergencyAlertId: recentAlert?.id || null,
                             route: null
@@ -296,7 +310,7 @@ export const Home: React.FC = () => {
                     
 
 
-                    setFamilyMembers(uiMembers.filter(Boolean) as UIMember[]);
+                    setFamilyMembers(previous => uiMembers.filter(Boolean).map(member => keepNewerLocation(member, previous.find(old => old.id === member.id))));
                 } else {
                     setFamilyMembers([]);
                 }
@@ -331,6 +345,11 @@ export const Home: React.FC = () => {
             )
             .subscribe();
 
+        const resume = () => { if (document.visibilityState !== 'hidden') void loadData(); };
+        const appListener = App.addListener('appStateChange', state => { if (state.isActive) resume(); });
+        window.addEventListener('online', resume);
+        document.addEventListener('visibilitychange', resume);
+
         // Expire the 15-minute visual state even if no database event arrives.
         const recentSOSRefresh = window.setInterval(() => void loadData(), 30_000);
 
@@ -343,6 +362,9 @@ export const Home: React.FC = () => {
         return () => {
             supabase.removeChannel(subscription);
             window.clearInterval(recentSOSRefresh);
+            void appListener.then(handle => handle.remove());
+            window.removeEventListener('online', resume);
+            document.removeEventListener('visibilitychange', resume);
             window.removeEventListener('incidence-zone-check', handleZoneCheck);
         };
     }, [user]);
@@ -421,7 +443,7 @@ export const Home: React.FC = () => {
         // Request permissions on entry for better SOS readiness
         const requestInitialPermissions = async () => {
             try {
-                const { Geolocation } = await import('@capacitor/geolocation');
+                const { Geolocation } = await import('../services/consentedGeolocation');
                 const locPerms = await Geolocation.checkPermissions();
                 if (locPerms.location !== 'granted') {
                     await Geolocation.requestPermissions();
@@ -432,11 +454,6 @@ export const Home: React.FC = () => {
                     setMyLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
                 } catch (e) {
                     console.warn('No se pudo obtener la ubicación actual para el buscador:', e);
-                }
-                const { PushNotifications } = await import('@capacitor/push-notifications');
-                const pushPerms = await PushNotifications.checkPermissions();
-                if (pushPerms.receive !== 'granted') {
-                    await requestNotificationPermission();
                 }
                 console.log('Initial permissions checked');
             } catch (err) {
@@ -468,6 +485,8 @@ export const Home: React.FC = () => {
                 const newLoc = payload.new;
                 setFamilyMembers(prev => prev.map(m => {
                     if (m.id === newLoc.user_id) {
+                        // Offline uploads must never move a contact back to an older fix.
+                        if (m.lastLocationAt && Date.parse(newLoc.created_at) <= Date.parse(m.lastLocationAt)) return m;
                         return {
                             ...m,
                             lat: newLoc.lat,
@@ -475,7 +494,8 @@ export const Home: React.FC = () => {
                             battery: (typeof newLoc.battery_level === 'number') ? newLoc.battery_level : m.battery,
                             speed: newLoc.speed ? `${Math.round(newLoc.speed)} km/h` : m.speed,
                             status: newLoc.speed > 5 ? 'moving' : 'stationary',
-                            lastUpdate: t('common.now')
+                            lastUpdate: new Date(newLoc.created_at).toLocaleString(),
+                            lastLocationAt: newLoc.created_at
                         };
                     }
                     return m;
@@ -566,7 +586,7 @@ export const Home: React.FC = () => {
             )}
 
             {/* Header con buscador - Cleaned version (Floating) */}
-            <div className="absolute top-12 left-0 right-0 z-40 px-6 flex justify-between items-center pointer-events-none">
+            <div className="absolute top-[calc(env(safe-area-inset-top)+3rem)] left-0 right-0 z-40 px-6 flex justify-between items-center pointer-events-none">
                 <div className="flex items-center gap-3 pointer-events-auto w-full">
                     <div className={clsx(
                         "flex-1 flex items-center gap-3 px-4 py-3 bg-zinc-900/90 backdrop-blur-md rounded-2xl border transition-all relative shadow-lg shadow-black/20",
@@ -681,7 +701,7 @@ export const Home: React.FC = () => {
                         setSelectedZoneId(id);
                     }}
                 >
-                    <div className="absolute top-[120px] right-4 z-40 pointer-events-auto flex flex-col items-end gap-3">
+                    <div className="absolute top-[calc(env(safe-area-inset-top)+120px)] right-4 z-40 pointer-events-auto flex flex-col items-end gap-3">
                         <button
                             onClick={() => navigate('/notifications')}
                             className={clsx(
@@ -885,7 +905,7 @@ export const Home: React.FC = () => {
                                                 <Battery size={12} className={member.battery !== null && member.battery < 20 ? 'text-red-500' : ''} />
                                                 {member.battery !== null ? `${member.battery}%` : t('common.no_data')}
                                             </div>
-                                            <p className="text-[10px] text-white/20">{member.lastUpdate}</p>
+                                            <p className="text-[10px] text-white/20">{locationAge(member)}</p>
                                         </div>
                                     </button>
                                 ))}
@@ -1144,7 +1164,7 @@ export const Home: React.FC = () => {
                                     {/* Desde [hora] del último evento */}
                                     <div className="bg-white/5 border border-white/10 rounded-2xl px-3 py-2.5 flex items-center gap-2 mb-5">
                                         <span className="material-symbols-outlined text-lg text-white/60">schedule</span>
-                                        <span className="text-sm font-bold truncate">{t('i18nfix.member_since')} {member.lastUpdate}</span>
+                                        <span className="text-sm font-bold truncate">{locationAge(member)}</span>
                                     </div>
 
                                     {/* Estado vacío si no hay ubicación (permisos off) */}
