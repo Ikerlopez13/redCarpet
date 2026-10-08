@@ -77,7 +77,12 @@ export async function startNativeTracking(
         );
 
         };
-        return await withLocationDisclosure('background', async () => (await getLocationLevel()) !== 'always', async () => {
+        // Mostrar el aviso de fondo SOLO cuando el permiso está sin determinar
+        // ('prompt'), que es cuando el SO mostraría un diálogo. Antes era `!== 'always'`,
+        // así que con "Al usar la app" (foreground) quedaba true para siempre y el modal
+        // reaparecía cada vez que se abría el mapa. La escalada foreground→Siempre la hace
+        // BG.requestPermission() de forma nativa más abajo, sin re-mostrar el modal.
+        return await withLocationDisclosure('background', async () => (await getLocationLevel()) === 'prompt', async () => {
             attachListener();
             httpSub = BG.onHttp((event: { success: boolean; status: number }) => {
                 lastHttpStatus = event.status;

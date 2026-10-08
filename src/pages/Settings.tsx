@@ -1,7 +1,9 @@
+import { LocationTrackingStatus } from '../components/LocationTrackingStatus';
 import { useRef, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { useAuth } from '../contexts/AuthContext';
+import { resetLocationDisclosureChoice } from '../services/locationDisclosureService';
+import { ensureLocationTracking, stopLocationTracking, useAuth } from '../contexts/AuthContext';
 import { uploadAvatar, deleteUserAccount } from '../services/authService';
 import { useTranslation } from 'react-i18next';
 import { Star } from 'lucide-react';
@@ -124,6 +126,11 @@ export const Settings: React.FC = () => {
         {
             title: t('settings.groups.security_circle'),
             items: [
+                { icon: 'location_on', label: t('location_disclosure.foreground_title'), subLabel: t('location_disclosure.background_title'), action: async () => {
+                    await stopLocationTracking();
+                    resetLocationDisclosureChoice();
+                    if (user) await ensureLocationTracking(user.id).catch(() => {});
+                } },
                 { icon: "group", label: t('settings.items.circle_management'), subLabel: t('settings.items.circle_management_sub'), path: "/contacts" },
                 { 
                     icon: isPremium ? "workspace_premium" : "verified_user", 
@@ -265,6 +272,8 @@ export const Settings: React.FC = () => {
 
                 </div>
 
+                <LocationTrackingStatus />
+
                 {/* Groups */}
                 <div className="flex flex-col gap-6">
                     {menuItems.map((group, groupIndex) => (
@@ -277,7 +286,9 @@ export const Settings: React.FC = () => {
                                     <button
                                         key={itemIndex}
                                         onClick={() => {
-                                            if ((item as any).email) {
+                                            if ('action' in item && typeof item.action === 'function') {
+                                                void item.action();
+                                            } else if ((item as any).email) {
                                                 window.location.href = `mailto:${(item as any).email}`;
                                             } else if ((item as any).action === 'change-language') {
                                                 setShowLanguageSelector(true);
