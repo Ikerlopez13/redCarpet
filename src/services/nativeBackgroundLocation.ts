@@ -125,7 +125,9 @@ export async function startNativeTracking(
                     settingsButton: i18n.t('location_authorization_alert.settings'),
                     cancelButton: i18n.t('location_authorization_alert.cancel'),
                 },
-                showsBackgroundLocationIndicator: true,
+                // No mostrar el indicador azul de ubicación en la status bar/Dynamic
+                // Island (parecía "ruta constante" y asustaba). El tracking sigue igual.
+                showsBackgroundLocationIndicator: false,
                 disableElasticity: false,
                 backgroundPermissionRationale: {
                     title: i18n.t('location_disclosure.background_title'),

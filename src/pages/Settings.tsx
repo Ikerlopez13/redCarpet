@@ -1,4 +1,3 @@
-import { LocationTrackingStatus } from '../components/LocationTrackingStatus';
 import { useRef, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
@@ -271,8 +270,6 @@ export const Settings: React.FC = () => {
                     <p className="text-white/40 text-xs mt-1">{user?.email}</p>
 
                 </div>
-
-                <LocationTrackingStatus />
 
                 {/* Groups */}
                 <div className="flex flex-col gap-6">
