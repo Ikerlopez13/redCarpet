@@ -418,10 +418,9 @@
     "driving": "Driving",
     "family_journeys": "Family Journeys",
     "saved_destinations": "Saved Destinations",
-    "safe_route": "Smart Route",
+    "safe_route": "Safe Route",
     "smart_desc": "Analyzed for your peace of mind",
-    "balanced_route": "Balanced",
-    "fast_route": "Fastest",
+    "fast_route": "Fast Route",
     "caution": "Caution",
     "start_nav": "Start Navigation",
     "remaining": "remaining",
@@ -431,14 +430,14 @@
     "transit_desc": "Stops with high footfall and lighting",
     "safe_desc": "Well-lit and busy streets",
     "police_presence": "Frequent police presence",
-    "balanced_desc": "Balance between safety and time",
     "fast_desc": "Shortest estimated time",
     "crosses_conflict": "⚠️ Crosses {{count}} risk zone(s)",
     "ai_prioritizing": "AI Prioritizing cameras and shops",
     "calculating_dots": "Calculating...",
     "enhanced": "Enhanced",
     "gate_safe_nav": "Safe Route Navigation",
-    "gate_unlimited": "Unlimited Routes"
+    "gate_unlimited": "Unlimited Routes",
+    "feature_title": "Smart Routes"
   },
   "eula": {
     "title": "Legal Notice",
@@ -560,7 +559,7 @@
     "contact_no_phone": "The selected contact has no registered phone number.",
     "req_sent": "Request sent to {{name}}. When they accept, they'll appear in your list.",
     "already_pending_msg": "You already have a pending request with {{name}}.",
-    "not_registered_confirm": "{{name}} doesn't use RedCarpet yet.\n\nDo you want to invite them via WhatsApp now?",
+    "not_registered_confirm": "We couldn't find {{name}} on RedCarpet by phone.\n\nIf you know they use the app, ask for their RedCarpet ID and add them with \"By RedCarpet ID\".\n\nInvite them via WhatsApp anyway?",
     "already_invited_confirm": "You already invited {{name}} and they haven't registered yet.\n\nResend the invite?",
     "add_failed": "Could not complete. Please try again.",
     "invite_msg": "Hi{{name}}! I'm inviting you to RedCarpet, the safety app for getting around the city. Download it and we can look out for each other: https://tryredcarpet.com",
@@ -877,7 +876,7 @@
     "active_config": "Active Settings",
     "danger_zones": "Danger Zones",
     "realtime_alerts": "Real-time alerts",
-    "safe_routes": "Safe Routes",
+    "safe_routes": "Smart Routes",
     "nav_ai": "Navigation AI",
     "contacts": "Contacts",
     "manage_circle": "Manage circle",
@@ -895,7 +894,7 @@
     "price": "Price",
     "most_popular": "Most popular",
     "coverage_spain": "Coverage across Spain",
-    "f_routes_unlimited": "Unlimited safe routes",
+    "f_routes_unlimited": "Unlimited smart routes",
     "f_priority": "Full priority in routes and safety",
     "f_sos": "Advanced SOS",
     "f_smart_alerts": "Smart alerts",
@@ -1067,5 +1066,65 @@
     "sub_terms_annual": "Annual Premium: auto-renews annually",
     "sub_terms_72h": "72-Hour Pass: one-time purchase (non-renewing)",
     "sub_terms_manage": "Renewal can be managed in Account Settings. Cancel anytime before renewal."
+  },
+  "location_disclosure": {
+    "foreground_title": "Your location in RedCarpet",
+    "background_title": "Location when the app is closed",
+    "foreground_body": "RedCarpet accesses your precise location to show you on the map, calculate routes and attach your position to SOS alerts. It collects and sends your location to its servers to share it with your trusted circle and the contacts you choose for alerts and shared journeys.",
+    "background_body": "RedCarpet collects your precise location and sends it to its servers to update your position in your trusted circle, SOS alerts and shared journeys, even when the app is closed or not in use.",
+    "foreground_control": "You can continue without accepting. Features that need location will be unavailable. You can revoke permission in your device Settings.",
+    "background_control": "Background tracking continues while you remain signed in and location permission is enabled, even without an active journey. You can stop it by signing out of RedCarpet or revoking location permission in Settings. If you decline, we will not enable background tracking.",
+    "accept": "Accept and continue",
+    "decline": "Not now"
+  },
+  "route_stops": {
+    "add": "Add stop",
+    "recalculating": "Recalculating…",
+    "google": "View on Google",
+    "error": "Could not add the stop. Your previous route is unchanged."
+  },
+  "progress": {
+    "title": "My community contribution",
+    "points": "points",
+    "routes": "Completed routes",
+    "activity": "{{reports}} verified reports · {{contributions}} contributions",
+    "threshold": "{{count}} routes",
+    "next": "{{current}} / {{target}} routes to {{badge}}",
+    "loading": "Loading progress…",
+    "unavailable": "Progress could not be loaded. Please try again later.",
+    "completed": "Route completed!",
+    "unlocked": "New badge",
+    "continue": "Continue",
+    "finish_error": "Arrival could not be confirmed. A recent location at the destination and a route of at least 100 m and 30 seconds are required. You can retry.",
+    "retry": "Retry",
+    "close": "Close",
+    "badges": {
+      "welcome": "Welcome",
+      "first_steps": "First steps",
+      "explorer": "Explorer",
+      "contributor": "Contributor",
+      "reference": "Role model",
+      "advanced": "Advanced",
+      "superior": "Top level"
+    },
+    "environment": "Recorded estimated impact",
+    "estimate": "Indicative estimate: 0.12 kg CO₂ per km on foot or by bike compared with an equivalent car trip. Includes recorded history. These are not carbon credits."
+  },
+  "location_freshness": {
+    "updated": "Last known location: {{time}} · {{minutes}} min ago"
+  },
+  "tracking": {
+    "title": "Background location",
+    "ready": "Service active · Always permission",
+    "limited": "Limited tracking",
+    "checking": "Checking…",
+    "unavailable": "Could not check the service",
+    "permission": "Location permission",
+    "always": "Always",
+    "not_always": "Not set to Always",
+    "instructions": "In iPhone Settings → RedCarpet → Location, select Always and enable Precise Location. Keep system location services enabled.",
+    "pending": "{{count}} locations waiting to upload",
+    "upload": "Last confirmed upload: {{time}}",
+    "upload_error": "The last upload failed. The native queue will retry when connectivity returns."
   }
 }

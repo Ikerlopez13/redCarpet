@@ -418,10 +418,9 @@
     "driving": "Coche",
     "family_journeys": "Trayectos de Familiares",
     "saved_destinations": "Destinos Guardados",
-    "safe_route": "Ruta Inteligente",
+    "safe_route": "Ruta Segura",
     "smart_desc": "Analizada para tu tranquilidad",
-    "balanced_route": "Equilibrada",
-    "fast_route": "Más rápida",
+    "fast_route": "Ruta Rápida",
     "caution": "Precaución",
     "start_nav": "Iniciar Navegación",
     "remaining": "restantes",
@@ -431,14 +430,14 @@
     "transit_desc": "Paradas con alta afluencia e iluminación",
     "safe_desc": "Calles bien iluminadas y transitadas",
     "police_presence": "Presencia policial frecuente",
-    "balanced_desc": "Equilibrio entre seguridad y tiempo",
     "fast_desc": "Menor tiempo estimado",
     "crosses_conflict": "⚠️ Atraviesa {{count}} zona(s) conflictivas",
     "ai_prioritizing": "IA Priorizando cámaras y comercios",
     "calculating_dots": "Calculando...",
     "enhanced": "Mejorada",
-    "gate_safe_nav": "Navegación con Rutas Seguras",
-    "gate_unlimited": "Rutas Ilimitadas"
+    "gate_safe_nav": "Navegación con Rutas Inteligentes",
+    "gate_unlimited": "Rutas Ilimitadas",
+    "feature_title": "Rutas Inteligentes"
   },
   "eula": {
     "title": "Aviso Legal",
@@ -560,7 +559,7 @@
     "contact_no_phone": "El contacto seleccionado no tiene ningún número de teléfono registrado.",
     "req_sent": "Solicitud enviada a {{name}}. Cuando acepte, aparecerá en tu lista.",
     "already_pending_msg": "Ya tienes una solicitud pendiente con {{name}}.",
-    "not_registered_confirm": "{{name}} todavía no usa RedCarpet.\n\n¿Quieres invitarle ahora por WhatsApp?",
+    "not_registered_confirm": "No hemos encontrado a {{name}} en RedCarpet por su teléfono.\n\nSi sabes que usa la app, pídele su ID de RedCarpet y añádele con \"Por ID de RedCarpet\".\n\n¿Invitarle por WhatsApp de todas formas?",
     "already_invited_confirm": "Ya invitaste a {{name}} y aún no se ha registrado.\n\n¿Reenviar la invitación?",
     "add_failed": "No se pudo completar. Inténtalo de nuevo.",
     "invite_msg": "¡Hola{{name}}! Te invito a RedCarpet, la app de seguridad para moverte por la ciudad. Descárgala y podremos cuidarnos: https://tryredcarpet.com",
@@ -877,7 +876,7 @@
     "active_config": "Configuración Activa",
     "danger_zones": "Zonas de Peligro",
     "realtime_alerts": "Avisos en tiempo real",
-    "safe_routes": "Rutas Seguras",
+    "safe_routes": "Rutas Inteligentes",
     "nav_ai": "IA de navegación",
     "contacts": "Contactos",
     "manage_circle": "Gestionar círculo",
@@ -895,7 +894,7 @@
     "price": "Precio",
     "most_popular": "Más popular",
     "coverage_spain": "Cobertura en toda España",
-    "f_routes_unlimited": "Rutas seguras ilimitadas",
+    "f_routes_unlimited": "Rutas Inteligentes ilimitadas",
     "f_priority": "Prioridad total en rutas y seguridad",
     "f_sos": "SOS avanzado",
     "f_smart_alerts": "Alertas inteligentes",
@@ -1067,5 +1066,72 @@
     "sub_terms_annual": "Premium Anual: se renueva cada año",
     "sub_terms_72h": "Pase 72h: compra única (no se renueva)",
     "sub_terms_manage": "La renovación se gestiona en los Ajustes de la cuenta. Cancela cuando quieras antes de la renovación."
+  },
+  "location_disclosure": {
+    "foreground_title": "Tu ubicación en RedCarpet",
+    "background_title": "Ubicación con la app cerrada",
+    "foreground_body": "RedCarpet accede a tu ubicación precisa para mostrarte en el mapa, calcular rutas y adjuntar tu posición a las alertas SOS. Recoge y envía tu ubicación a sus servidores para compartirla con tu círculo de confianza y con los contactos que elijas para tus alertas y trayectos compartidos.",
+    "background_body": "RedCarpet recoge tu ubicación precisa y la envía a sus servidores para actualizar tu posición en tu círculo de confianza y en tus alertas SOS y trayectos compartidos, incluso cuando la app está cerrada o no está en uso.",
+    "foreground_control": "Puedes continuar sin aceptar. Las funciones que necesitan ubicación no estarán disponibles. Puedes retirar el permiso en los Ajustes del dispositivo.",
+    "background_control": "El seguimiento en segundo plano continúa mientras mantengas la sesión iniciada y el permiso de ubicación, aunque no tengas un trayecto activo. Puedes detenerlo cerrando sesión en RedCarpet o retirando el permiso de ubicación en Ajustes. Si no aceptas, no activaremos este seguimiento.",
+    "accept": "Aceptar y continuar",
+    "decline": "Ahora no"
+  },
+  "route_stops": {
+    "add": "Añadir parada",
+    "recalculating": "Recalculando…",
+    "google": "Ver en Google",
+    "error": "No se pudo añadir la parada. La ruta anterior se mantiene."
+  },
+  "progress": {
+    "title": "Mi aporte a la comunidad",
+    "points": "puntos",
+    "routes": "Rutas completadas",
+    "activity": "{{reports}} reportes verificados · {{contributions}} aportaciones",
+    "threshold": "{{count}} rutas",
+    "next": "{{current}} / {{target}} rutas para {{badge}}",
+    "loading": "Cargando progreso…",
+    "unavailable": "No se pudo cargar el progreso. Vuelve a intentarlo más tarde.",
+    "completed": "¡Ruta completada!",
+    "unlocked": "Nueva insignia",
+    "continue": "Continuar",
+    "finish_error": "No se ha podido confirmar la llegada. Necesitamos una ubicación reciente junto al destino y una ruta de al menos 100 m y 30 segundos. Puedes reintentarlo.",
+    "retry": "Reintentar",
+    "close": "Cerrar",
+    "badges": {
+      "welcome": "Bienvenida",
+      "first_steps": "Primeros pasos",
+      "explorer": "Explorador",
+      "contributor": "Colaborador",
+      "reference": "Referente",
+      "advanced": "Nivel avanzado",
+      "superior": "Nivel superior"
+    },
+    "environment": "Impacto estimado registrado",
+    "estimate": "Estimación orientativa: 0,12 kg de CO₂ por km a pie o en bicicleta frente a un trayecto equivalente en coche. Incluye el historial registrado. No son créditos de carbono."
+  },
+  "location_freshness": {
+    "updated": "Última ubicación: {{time}} · hace {{minutes}} min"
+  },
+  "location_authorization_alert": {
+    "title_disabled": "La ubicación en segundo plano no está activada",
+    "title_off": "La localización está desactivada",
+    "instructions": "Activa la localización del dispositivo y selecciona «Siempre» en Ajustes → RedCarpet → Localización para compartir tu ubicación con la app en segundo plano.",
+    "settings": "Ajustes",
+    "cancel": "Cancelar"
+  },
+  "tracking": {
+    "title": "Ubicación en segundo plano",
+    "ready": "Servicio activo · permiso Siempre",
+    "limited": "Seguimiento limitado",
+    "checking": "Comprobando…",
+    "unavailable": "No se pudo comprobar el servicio",
+    "permission": "Permiso de ubicación",
+    "always": "Siempre",
+    "not_always": "No está en Siempre",
+    "instructions": "En Ajustes del iPhone → RedCarpet → Localización, selecciona Siempre y activa Ubicación precisa. Mantén la localización del sistema activada.",
+    "pending": "{{count}} posiciones pendientes de enviar",
+    "upload": "Último envío confirmado: {{time}}",
+    "upload_error": "El último envío falló. La cola nativa reintentará cuando recupere conexión."
   }
 }

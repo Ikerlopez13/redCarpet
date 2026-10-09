@@ -28,6 +28,7 @@ function translateRelation(rel: string | null | undefined, t: TFunction): string
 interface DeviceContact {
     displayName?: string;
     phoneNumbers?: { number: string; type?: string }[];
+    email?: string;
 }
 
 export const TrustedContacts: React.FC = () => {
@@ -240,15 +241,16 @@ export const TrustedContacts: React.FC = () => {
 
                 setLoading(true);
                 const { contacts: nativeList } = await Contacts.getContacts({
-                    projection: { name: true, phones: true }
+                    projection: { name: true, phones: true, emails: true }
                 });
-                
+
                 const formatted = nativeList.map((c: any) => ({
                     displayName: c.displayName || c.name?.display || `${c.name?.given || ''} ${c.name?.family || ''}`.trim() || 'Contacto sin nombre',
                     phoneNumbers: (c.phones || []).map((p: any) => ({
                         number: p.number || p.value || '',
                         type: p.type || 'móvil'
-                    })).filter((p: any) => p.number.trim() !== '')
+                    })).filter((p: any) => p.number.trim() !== ''),
+                    email: (c.emails || []).map((e: any) => e.address || e.value).filter(Boolean)[0]
                 }));
 
                 formatted.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
@@ -273,7 +275,7 @@ export const TrustedContacts: React.FC = () => {
     };
 
     // Complete import contact writing to Supabase (Optimistic)
-    const addContactFromPicker = async (name: string, phone: string) => {
+    const addContactFromPicker = async (name: string, phone: string, email?: string) => {
         if (!user) return;
 
         setShowContactPicker(false);
@@ -281,8 +283,10 @@ export const TrustedContacts: React.FC = () => {
         setShowAddContactSelector(false); // Close the Apple-style drawer!
 
         // Se comprueba PRIMERO si tiene cuenta (sin estado optimista ambiguo) y
-        // luego se da feedback claro según el resultado.
-        const res = await TrustedContactsService.addContact(user.id, name, phone, undefined, 'Familiar');
+        // luego se da feedback claro según el resultado. Pasamos también el email:
+        // el matcher empareja por teléfono O email, y la mayoría de usuarios se
+        // registran por email (no tienen teléfono guardado).
+        const res = await TrustedContactsService.addContact(user.id, name, phone, email, 'Familiar');
         handleAddResult(res, name, phone);
     };
 
@@ -304,7 +308,7 @@ export const TrustedContacts: React.FC = () => {
                 let contact: any;
                 try {
                     contact = await Contacts.pickContact({
-                        projection: { name: true, phones: true }
+                        projection: { name: true, phones: true, emails: true }
                     });
                 } catch (pickErr) {
                     console.log('pickContact error', pickErr);
@@ -316,17 +320,19 @@ export const TrustedContacts: React.FC = () => {
                     const c = contact.contact;
                     const name = c.displayName || c.name?.display || `${c.name?.given || ''} ${c.name?.family || ''}`.trim() || 'Contacto';
                     const phones = (c.phones || []).map((p: any) => p.number || p.value).filter(Boolean);
-                    
+                    const email = (c.emails || []).map((e: any) => e.address || e.value).filter(Boolean)[0];
+
                     if (phones.length === 0) {
                         alert(t('contacts.contact_no_phone'));
                         return;
                     }
                     if (phones.length === 1) {
-                        addContactFromPicker(name, phones[0]);
+                        addContactFromPicker(name, phones[0], email);
                     } else {
                         setShowNumberSelector({
                             displayName: name,
-                            phoneNumbers: phones.map(p => ({ number: p, type: 'móvil' }))
+                            phoneNumbers: phones.map(p => ({ number: p, type: 'móvil' })),
+                            email
                         });
                     }
                 }
@@ -660,7 +666,7 @@ export const TrustedContacts: React.FC = () => {
                                                 if (!c.phoneNumbers || c.phoneNumbers.length === 0) {
                                                     alert(t('contacts.contact_no_phone'));
                                                 } else if (c.phoneNumbers.length === 1) {
-                                                    addContactFromPicker(c.displayName || 'Contacto', c.phoneNumbers[0].number);
+                                                    addContactFromPicker(c.displayName || 'Contacto', c.phoneNumbers[0].number, c.email);
                                                 } else {
                                                     setShowNumberSelector(c);
                                                 }
@@ -714,7 +720,7 @@ export const TrustedContacts: React.FC = () => {
                             {showNumberSelector.phoneNumbers?.map((phone, idx) => (
                                 <button
                                     key={idx}
-                                    onClick={() => addContactFromPicker(showNumberSelector.displayName || 'Contacto', phone.number)}
+                                    onClick={() => addContactFromPicker(showNumberSelector.displayName || 'Contacto', phone.number, showNumberSelector.email)}
                                     className="w-full p-4 bg-white/5 hover:bg-primary active:bg-primary/95 rounded-2xl text-left font-semibold text-white text-sm flex justify-between items-center border border-white/5 hover:border-transparent transition-all"
                                 >
                                     <span>{phone.number}</span>
