@@ -10,6 +10,7 @@ import { ShieldAlert } from 'lucide-react';
 const GOD_ACCOUNTS = [
     'god@redcarpet.app',            // CEO — superadmin (mundial)
     'demo.valencia@redcarpet.app',  // València — city_admin
+    'demo.elda@redcarpet.app',      // Elda — city_admin (demo ayuntamiento)
 ];
 
 export default function DashboardLogin() {
