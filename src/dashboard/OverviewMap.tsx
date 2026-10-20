@@ -31,17 +31,21 @@ const CHOROPLETH_PAINT: any = {
 // Transparente donde no hay nada → azul/verde (leve) → amarillo/naranja → rojo
 // (foco caliente). El peso usa la severidad de las alertas cuando existe.
 const HEATMAP_PAINT: any = {
-    'heatmap-weight': ['coalesce', ['get', 'w'], 1],
-    'heatmap-intensity': 1.1,
-    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 24, 16, 55],
-    'heatmap-opacity': 0.75,
+    // Calibrado para POCOS datos (ciudad en fase demo): un heatmap estándar se ve
+    // desvaído con 1-5 puntos. Subimos peso base, intensidad y radio, y adelantamos
+    // el arranque del color para que incluso una sola incidencia rinda un foco claro
+    // (verde→amarillo), reservando naranja/rojo para solapamientos reales.
+    'heatmap-weight': ['coalesce', ['get', 'w'], 1.5],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 8, 1.4, 13, 2.2, 16, 3],
+    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 8, 30, 12, 60, 14, 90, 16, 120],
+    'heatmap-opacity': 0.85,
     'heatmap-color': [
         'interpolate', ['linear'], ['heatmap-density'],
         0, 'rgba(0,0,0,0)',
-        0.2, '#1d4ed8',
-        0.4, '#22c55e',
-        0.6, '#facc15',
-        0.8, '#f97316',
+        0.08, 'rgba(34,197,94,0.45)',
+        0.25, '#22c55e',
+        0.45, '#facc15',
+        0.7, '#f97316',
         1, '#ef4444'
     ]
 };
