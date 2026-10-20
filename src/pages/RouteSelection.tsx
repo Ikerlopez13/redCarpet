@@ -1,3 +1,4 @@
+import type { RouteType } from '../config/routeTypes';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -7,12 +8,13 @@ import {
     getAlternativeRoutes,
     formatDuration,
     formatDistance,
+    directDistanceKm,
+    viableTransportMode,
 } from '../services/directionsService';
 import { searchPlaces, getCategoryIcon, type GeocodingResult } from '../services/geocodingService';
 import { useAuth } from '../contexts/AuthContext';
 import { useSOS } from '../contexts/SOSContext.base';
 import { canStartRoute, recordRouteStart, getRemainingRoutes } from '../services/routeLimiterService';
-import { recordRoute as recordGreenRoute } from '../services/greenService';
 import { isNightTime, analyzeRouteSecurity } from '../services/aiRoutingService';
 import { supabase } from '../services/supabaseClient';
 import type { SavedPlace } from '../services/database.types';
@@ -68,7 +70,7 @@ export const RouteSelection: React.FC = () => {
     const routeRequestRef = useRef(0);
 
     const [transportMode, setTransportMode] = useState<'walking' | 'cycling' | 'transit' | 'driving'>(initialTransportMode as any);
-    const [selectedRoute, setSelectedRoute] = useState<'safe' | 'fast'>('safe');
+    const [selectedRoute, setSelectedRoute] = useState<RouteType>('safe');
     const [selectedDestination, setSelectedDestination] = useState<string | null>(initialDestinationName);
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -76,6 +78,8 @@ export const RouteSelection: React.FC = () => {
     const [loadingMessage, setLoadingMessage] = useState('');
     const [routes, setRoutes] = useState<RoutesState>({ safe: null, fast: null });
     const [routeError, setRouteError] = useState(false);
+    // Aviso cuando el modo elegido es inviable por distancia y se cambia solo.
+    const [modeSwitchNotice, setModeSwitchNotice] = useState<string | null>(null);
     const [routeGeometry, setRouteGeometry] = useState<RouteGeometry>({ safe: null, fast: null });
     const [destinationCoords, setDestinationCoords] = useState<{ lat: number; lng: number } | null>(initialDestinationCoords);
     const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -142,7 +146,7 @@ export const RouteSelection: React.FC = () => {
             } catch { /* ignore */ }
 
             try {
-                const { Geolocation } = await import('@capacitor/geolocation');
+                const { Geolocation } = await import('../services/consentedGeolocation');
                 const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 12000, maximumAge: 10000 });
                 setUserLocation({
                     lat: position.coords.latitude,
@@ -312,17 +316,47 @@ export const RouteSelection: React.FC = () => {
         }
     }, [userLocation]);
 
+    // Evita re-redirigir al mapa nativo en bucle para un mismo destino "demasiado
+    // lejos" (driving redirige y resetea a walking; sin esto volvería a disparar).
+    const autoFarHandledRef = useRef<string | null>(null);
+    const MODE_LABELS: Record<string, string> = { walking: 'a pie', cycling: 'en bici', transit: 'en transporte', driving: 'en coche' };
+
     // Effect to refetch when transport mode changes or redirect if non-walking modes are chosen
     useEffect(() => {
-        if (destinationCoords) {
-            if (transportMode === 'transit' || transportMode === 'driving') {
-                handleNativeRedirect(transportMode, destinationCoords);
-                setTransportMode('walking');
-            } else {
-                fetchRoutes(destinationCoords);
-            }
+        if (!destinationCoords) return;
+
+        // transit/driving: los resuelve el mapa nativo (Google/Apple Maps).
+        if (transportMode === 'transit' || transportMode === 'driving') {
+            handleNativeRedirect(transportMode, destinationCoords);
+            setTransportMode('walking');
+            return;
         }
-    }, [transportMode, destinationCoords, fetchRoutes, handleNativeRedirect]);
+
+        // A pie / bici: solo tienen sentido hasta cierta distancia. Más allá, Mapbox
+        // devuelve rutas absurdas (líneas rectas cruzando el mar). Cambiamos solos al
+        // modo viable y avisamos, sin preguntar.
+        if (userLocation) {
+            const km = directDistanceKm(userLocation, destinationCoords);
+            const viable = viableTransportMode(transportMode, km);
+            if (viable !== transportMode) {
+                if (viable === 'cycling') {
+                    setModeSwitchNotice(`Demasiado lejos (${Math.round(km)} km) para ir ${MODE_LABELS[transportMode]}. Cambiamos a bici.`);
+                    setTransportMode('cycling');
+                    return;
+                }
+                // Fuera de rango incluso para pedalear → navegación en coche (una vez).
+                const destKey = `${destinationCoords.lat},${destinationCoords.lng}`;
+                if (autoFarHandledRef.current !== destKey) {
+                    autoFarHandledRef.current = destKey;
+                    setModeSwitchNotice(`Demasiado lejos (${Math.round(km)} km) para ir ${MODE_LABELS[transportMode]} o en bici. Te llevamos a la navegación en coche.`);
+                    handleNativeRedirect('driving', destinationCoords);
+                }
+                return;
+            }
+            setModeSwitchNotice(null);
+        }
+        fetchRoutes(destinationCoords);
+    }, [transportMode, destinationCoords, userLocation, fetchRoutes, handleNativeRedirect]);
 
     // Handle suggestion selection
     const handleSelectSuggestion = (suggestion: GeocodingResult) => {
@@ -621,6 +655,11 @@ export const RouteSelection: React.FC = () => {
                                             </div>
                                         ) : (
                                             <>
+                                                {modeSwitchNotice && (
+                                                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center">
+                                                        <p className="text-amber-300 text-xs font-semibold">{modeSwitchNotice}</p>
+                                                    </div>
+                                                )}
                                                 {routeError && (
                                                     <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-4 text-center">
                                                         <p className="text-white text-sm font-bold">No se pudieron calcular las rutas</p>
@@ -722,12 +761,7 @@ export const RouteSelection: React.FC = () => {
 
                                                 recordRouteStart(isPremium);
 
-                                                // Green Carpet: registrar el CO₂ evitado de esta ruta real.
                                                 const originCoords = userLocation || { lat: 41.3851, lng: 2.1734 };
-                                                const selectedMeters = routes[selectedRoute]?.distanceMeters || 0;
-                                                if (destinationCoords && selectedMeters > 0) {
-                                                    recordGreenRoute(originCoords, destinationCoords, selectedMeters);
-                                                }
 
                                                 // Pasamos la ruta ya calculada (misma que se ve
                                                 // seleccionada) para que la navegación no re-pida

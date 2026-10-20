@@ -73,7 +73,7 @@ const PROFILE_MAP: Record<string, string> = {
     driving: 'driving-traffic'
 };
 
-// Un cálculo de tres opciones puede probar hasta 13 corredores distintos.
+// Un cálculo de alternativas puede probar hasta 13 corredores distintos.
 // El antiguo límite de 15/min bloqueaba la ruta directa en el segundo intento.
 // 60 deja probar varios destinos seguidos; el cupo mensual de 600 llamadas por
 // usuario y el límite global del proxy siguen protegiendo el gasto.
@@ -175,9 +175,58 @@ function getHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: nu
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+// Distancia directa (línea recta) del trayecto, en km.
+export function directDistanceKm(origin: Coordinate, destination: Coordinate): number {
+    return getHaversineDistance(origin.lat, origin.lng, destination.lat, destination.lng) / 1000;
+}
+
+// Tope de distancia directa razonable por modo (km). Más allá, ese modo no tiene
+// sentido: nadie cruza 544 km a pie, y Mapbox devuelve geometrías absurdas.
+export const MODE_MAX_DIRECT_KM: Record<string, number> = {
+    walking: 40,
+    cycling: 80,
+};
+
+/**
+ * Dado el modo elegido y la distancia directa del trayecto, devuelve el modo
+ * MÁS LIGERO que sigue siendo viable (a pie → bici → coche). Si el modo elegido
+ * ya es válido, lo devuelve igual. transit/driving no tienen tope (los resuelve
+ * el mapa nativo).
+ */
+export function viableTransportMode(
+    mode: 'walking' | 'cycling' | 'transit' | 'driving',
+    directKm: number
+): 'walking' | 'cycling' | 'transit' | 'driving' {
+    if (mode === 'transit' || mode === 'driving') return mode;
+    if (mode === 'walking' && directKm <= MODE_MAX_DIRECT_KM.walking) return 'walking';
+    if (directKm <= MODE_MAX_DIRECT_KM.cycling) return 'cycling';
+    return 'driving';
+}
+
+// Un tramo recto de la geometría más largo que esto delata un salto imposible
+// a pie/bici: líneas rectas de decenas/cientos de km sobre el mar (p. ej. la
+// "ruta" peatonal Barcelona→Elda que Mapbox resuelve pasando por las Baleares
+// con un salto de 255 km). Las rutas peatonales/ciclistas reales tienen puntos
+// a pocos metros; un hueco de >15 km nunca es un camino andable.
+const MAX_SEGMENT_JUMP_M = 15000;
+
+function hasImpossibleJump(route: RouteResult): boolean {
+    const coords = route.geometry?.coordinates;
+    if (!coords || coords.length < 2) return false;
+    for (let i = 0; i < coords.length - 1; i++) {
+        if (getHaversineDistance(coords[i][1], coords[i][0], coords[i + 1][1], coords[i + 1][0]) > MAX_SEGMENT_JUMP_M) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function isValidRoute(route: RouteResult, origin: Coordinate, destination: Coordinate): boolean {
     if (!route.geometry?.coordinates || route.geometry.coordinates.length < 4) return false;
     if (!route.steps || route.steps.length < 2) return false;
+    // Rechaza rutas con saltos rectos imposibles (cruces de mar / ferry colado
+    // en un perfil peatonal). Esto, por sí solo, mata la "ruta a pie por el mar".
+    if (hasImpossibleJump(route)) return false;
     const directDist = getHaversineDistance(origin.lat, origin.lng, destination.lat, destination.lng);
     if (directDist > 0 && route.distance < directDist * 0.7) return false;
     // Tighter cap: reject routes >2.5x the direct distance (was 3.5x — produced knots)
@@ -650,7 +699,7 @@ export async function getAlternativeRoutes(
                 : fastestRoute;
         }
 
-        // Solo dos opciones: Inteligente (safe) + Rápida (fast).
+        // Modalidades: Segura (safe) y Rápida (fast), dentro de Rutas Inteligentes.
         return {
             fast: fastestRoute,
             safe: safeRoute
