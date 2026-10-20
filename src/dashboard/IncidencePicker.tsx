@@ -4,7 +4,7 @@ import { supabase } from '../services/supabaseClient';
 // MISMAS categorías, colores e iconos que el selector de la app
 // (ReportDangerModal). Guardamos en danger_zones con el MISMO formato de
 // description ("Etiqueta - SUBTÍTULO") para que la app las pinte idénticas.
-const TYPES = [
+export const TYPES = [
     { dbType: 'dark', icon: 'lightbulb', label: 'Poca luz', subtitle: 'BAJA VISIBILIDAD', color: '#eab308' },
     { dbType: 'incident', icon: 'warning', label: 'Ambiente Inseguro', subtitle: 'PELIGRO', color: '#ef4444' },
     { dbType: 'incident', icon: 'accessible', label: 'Acceso limitado', subtitle: 'MOVILIDAD REDUCIDA', color: '#a855f7' },

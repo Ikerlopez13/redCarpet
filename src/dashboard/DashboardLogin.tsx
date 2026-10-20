@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../services/supabaseClient';
 import { getDashboardProfile, markDashboardPasswordVerified } from './dashboardService';
 import { dt } from './i18n';
-import { ShieldAlert } from 'lucide-react';
 
 // Cuentas del panel. El usuario solo escribe la CONTRASEÑA; ésta determina la
 // cuenta (identidad interna). Por dentro sigue siendo Supabase Auth + RLS.
@@ -54,9 +53,11 @@ export default function DashboardLogin() {
             <form onSubmit={submit}
                 className="bg-[#0d0d0d] border border-white/10 rounded-3xl shadow-[0_0_60px_rgba(220,38,38,0.08)] p-10 w-full max-w-md">
                 <div className="flex flex-col items-center mb-8">
-                    <div className="size-16 rounded-2xl bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center shadow-[0_8px_30px_rgba(220,38,38,0.45)] rotate-[-4deg] mb-5">
-                        <ShieldAlert className="w-8 h-8 text-white" />
-                    </div>
+                    <img
+                        src="/logo.png"
+                        alt="RedCarpet"
+                        className="size-20 object-contain mb-5 drop-shadow-[0_8px_30px_rgba(220,38,38,0.45)]"
+                    />
                     <h1 className="text-3xl font-black italic uppercase tracking-tight text-white">
                         Red<span className="text-red-500">Carpet</span>
                     </h1>

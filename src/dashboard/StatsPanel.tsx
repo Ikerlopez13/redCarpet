@@ -47,9 +47,8 @@ export default function StatsPanel() {
         {growth && (
             <div className="p-6 pb-0">
                 <h2 className="font-black italic uppercase text-white mb-4">Crecimiento</h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 mb-6">
+                <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
                     {[
-                        { label: 'Usuarios', value: growth.total_users, accent: true },
                         { label: 'Altas 24 h', value: growth.new_24h },
                         { label: 'Altas 7 d', value: growth.new_7d },
                         { label: 'Altas 30 d', value: growth.new_30d },
@@ -58,7 +57,7 @@ export default function StatsPanel() {
                         { label: 'Premium', value: growth.premium_active },
                     ].map(k => (
                         <div key={k.label} className="bg-[#0d0d0d] border border-white/10 rounded-2xl p-4">
-                            <div className={`text-3xl font-black ${k.accent ? 'text-red-500' : 'text-white'}`}>{k.value}</div>
+                            <div className="text-3xl font-black text-white">{k.value}</div>
                             <div className="text-[10px] uppercase tracking-widest text-zinc-500 font-bold mt-1">{k.label}</div>
                         </div>
                     ))}

@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { supabase } from '../services/supabaseClient';
 import { getDashboardProfile, getCityBounds, isDashboardPasswordVerified, clearDashboardPasswordVerified, type DashboardProfile } from './dashboardService';
 import { dt, getDashLang, setDashLang } from './i18n';
-import { Map as MapIcon, Bell, BarChart3, ScrollText, LogOut, ShieldAlert, UserRound } from 'lucide-react';
+import { Map as MapIcon, Bell, BarChart3, ScrollText, LogOut, UserRound } from 'lucide-react';
 
 interface DashContext {
     profile: DashboardProfile;
@@ -73,9 +73,7 @@ export default function DashboardLayout() {
             <div className="min-h-screen bg-[#050505] flex flex-col text-white">
                 <header className="bg-[#0a0a0a] border-b border-white/10 px-3 md:px-6 py-3 flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="size-11 rounded-xl bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center shadow-[0_4px_20px_rgba(220,38,38,0.4)] rotate-[-4deg]">
-                            <ShieldAlert className="w-6 h-6 text-white" />
-                        </div>
+                        <img src="/logo.png" alt="RedCarpet" className="size-11 object-contain drop-shadow-[0_4px_20px_rgba(220,38,38,0.4)]" />
                         <div>
                             <h1 className="font-black italic uppercase tracking-tight leading-tight">
                                 Ayto. <span className="text-red-500">{cityName}</span>

@@ -8,7 +8,7 @@ import {
     getScoresGeojson, listAlerts, listUserIncidents, subscribeToAlerts,
     getScoreHistory, type CityAlert
 } from './dashboardService';
-import IncidencePicker from './IncidencePicker';
+import { TYPES } from './IncidencePicker';
 import { dt } from './i18n';
 import { Plus, X, Search, Loader2 } from 'lucide-react';
 
@@ -25,6 +25,25 @@ const CHOROPLETH_PAINT: any = {
     ],
     // low-confidence barrios render washed out (visible flag, Task 3)
     'fill-opacity': ['interpolate', ['linear'], ['coalesce', ['get', 'confidence'], 0], 0, 0.15, 1, 0.55]
+};
+
+// Mapa de calor de incidencias + alertas: densidad de puntos de peligro.
+// Transparente donde no hay nada → azul/verde (leve) → amarillo/naranja → rojo
+// (foco caliente). El peso usa la severidad de las alertas cuando existe.
+const HEATMAP_PAINT: any = {
+    'heatmap-weight': ['coalesce', ['get', 'w'], 1],
+    'heatmap-intensity': 1.1,
+    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 24, 16, 55],
+    'heatmap-opacity': 0.75,
+    'heatmap-color': [
+        'interpolate', ['linear'], ['heatmap-density'],
+        0, 'rgba(0,0,0,0)',
+        0.2, '#1d4ed8',
+        0.4, '#22c55e',
+        0.6, '#facc15',
+        0.8, '#f97316',
+        1, '#ef4444'
+    ]
 };
 
 // same calibration for panel numbers and trend bars
@@ -58,13 +77,17 @@ export default function OverviewMap() {
     const [scores, setScores] = useState<GeoJSON.FeatureCollection | null>(null);
     const [alerts, setAlerts] = useState<CityAlert[]>([]);
     const [incidents, setIncidents] = useState<any[]>([]);
-    const [layers, setLayers] = useState({ alerts: true, violeta: true, closures: true, incidents: true });
+    const [layers, setLayers] = useState({ alerts: true, violeta: true, closures: true, incidents: true, heat: true });
     const [incidentDays, setIncidentDays] = useState<7 | 30>(7);
-    const [creating, setCreating] = useState<{ lat: number; lng: number } | null>(null);
     const [selectedIncident, setSelectedIncident] = useState<any>(null);
     const [closingIncident, setClosingIncident] = useState(false);
     const [createMode, setCreateMode] = useState(false);
     const [barrio, setBarrio] = useState<BarrioSelection | null>(null);
+    // Formulario inline "crear incidencia / peligro" bajo el mapa (estilo panel
+    // de ciudad). Escribe en danger_zones igual que IncidencePicker.
+    const [form, setForm] = useState({ typeIdx: 0, lat: '', lng: '', radius: 100, expireH: 0, desc: '' });
+    const [publishing, setPublishing] = useState(false);
+    const [publishMsg, setPublishMsg] = useState<{ ok: boolean; text: string } | null>(null);
     // Buscador de sitios (vuela el mapa al resultado). Usa el proxy mapbox-search
     // (con topes + rate limit) y SOLO busca al pulsar Enter → coste mínimo.
     const mapRef = useRef<MapRef>(null);
@@ -118,8 +141,11 @@ export default function OverviewMap() {
 
     const onMapClick = useCallback(async (e: any) => {
         if (createMode) {
-            setCreating({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+            // Rellena el formulario inline con las coordenadas clicadas.
+            setForm(f => ({ ...f, lat: e.lngLat.lat.toFixed(6), lng: e.lngLat.lng.toFixed(6) }));
             setCreateMode(false);
+            setPublishMsg(null);
+            document.getElementById('inline-incidence-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
         const feature = e.features?.[0];
@@ -191,6 +217,64 @@ export default function OverviewMap() {
         })
     }), [incidents]);
 
+    // Puntos para el mapa de calor: incidencias ciudadanas + alertas de autoridad.
+    // El peso (w) usa la severidad de las alertas para que lo grave "caliente" más.
+    const heatGeojson = useMemo(() => ({
+        type: 'FeatureCollection' as const,
+        features: [
+            ...incidents.filter(i => i.lat != null && i.lng != null).map(i => ({
+                type: 'Feature' as const,
+                properties: { w: 1.5 },
+                geometry: { type: 'Point' as const, coordinates: [i.lng, i.lat] }
+            })),
+            ...alerts.filter(a => a.lat != null).map(a => ({
+                type: 'Feature' as const,
+                properties: { w: a.severity === 'high' ? 3 : a.severity === 'medium' ? 2 : 1 },
+                geometry: { type: 'Point' as const, coordinates: [a.lng!, a.lat!] }
+            }))
+        ]
+    }), [incidents, alerts]);
+
+    const publishIncidence = async () => {
+        const lat = parseFloat(form.lat);
+        const lng = parseFloat(form.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            setPublishMsg({ ok: false, text: 'Introduce latitud y longitud válidas (o clica en el mapa).' });
+            return;
+        }
+        setPublishing(true);
+        setPublishMsg(null);
+        try {
+            const t = TYPES[form.typeIdx];
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) throw new Error('Sesión no válida');
+            const desc = form.desc.trim()
+                ? `${t.label} - ${form.desc.trim().toUpperCase()}`
+                : `${t.label} - ${t.subtitle}`;
+            const { error } = await supabase.from('danger_zones').insert({
+                reporter_id: user.id,
+                lat, lng,
+                radius: form.radius,
+                type: t.dbType,
+                description: desc,
+                city_id: cityId,
+                expires_at: form.expireH ? new Date(Date.now() + form.expireH * 3600_000).toISOString() : null,
+                origen: 'admin',
+                votes_up: 0,
+                votes_down: 0,
+            });
+            if (error) throw error;
+            setPublishMsg({ ok: true, text: 'Zona publicada correctamente.' });
+            setForm(f => ({ ...f, lat: '', lng: '', desc: '' }));
+            refreshAlerts();
+            if (cityId) listUserIncidents(cityId, incidentDays).then(setIncidents).catch(() => {});
+        } catch (e: any) {
+            setPublishMsg({ ok: false, text: e?.message ?? 'Error al publicar' });
+        } finally {
+            setPublishing(false);
+        }
+    };
+
     // Superadmin global (ciudad "Global" o sin ciudad) → mapa MUNDIAL sin
     // candado. Admin de ciudad concreta → vista y candado a su ciudad.
     const isWorldwide = !cityBounds || profile?.city?.slug === 'global';
@@ -200,7 +284,8 @@ export default function OverviewMap() {
         : { bounds: [[bounds[0], bounds[1]], [bounds[2], bounds[3]]] as [[number, number], [number, number]], fitBoundsOptions: { padding: 20 } };
 
     return (
-        <div className="relative w-full h-[calc(100dvh-121px)] md:h-[calc(100vh-56px)]">
+        <div className="w-full h-[calc(100dvh-121px)] md:h-[calc(100vh-56px)] overflow-y-auto bg-[#050505]">
+          <div className="relative w-full h-[62vh] md:h-[70vh]">
             {/* Buscador de sitios — vuela el mapa al resultado */}
             <div className="absolute top-3 left-3 z-20 w-[300px] max-w-[calc(100%-24px)]">
                 <div className="flex items-center gap-2 bg-[#0d0d0d]/95 backdrop-blur border border-white/15 rounded-xl px-3 py-2 shadow-xl">
@@ -245,6 +330,13 @@ export default function OverviewMap() {
                         <Layer id="choropleth" type="fill" paint={CHOROPLETH_PAINT} />
                         <Layer id="choropleth-line" type="line"
                             paint={{ 'line-color': '#71717a', 'line-width': 0.5 }} />
+                    </Source>
+                )}
+
+                {/* mapa de calor — densidad de incidencias + alertas */}
+                {layers.heat && (
+                    <Source id="heat" type="geojson" data={heatGeojson as any}>
+                        <Layer id="heatmap" type="heatmap" paint={HEATMAP_PAINT} />
                     </Source>
                 )}
 
@@ -302,6 +394,7 @@ export default function OverviewMap() {
             {/* layer toggles — debajo del buscador; compacto en móvil */}
             <div className="absolute top-[68px] left-3 md:left-4 z-10 bg-[#0d0d0d]/95 backdrop-blur border border-white/10 rounded-2xl shadow-xl p-3 md:p-4 text-[13px] md:text-sm space-y-2 md:space-y-2.5 w-52 md:w-60 text-zinc-200">
                 {([
+                    ['heat', 'Mapa de calor'],
                     ['alerts', dt('layer_alerts')],
                     ['violeta', dt('layer_violeta')],
                     ['closures', dt('layer_closures')],
@@ -375,19 +468,6 @@ export default function OverviewMap() {
                 </div>
             )}
 
-            {creating && (
-                <IncidencePicker
-                    location={creating}
-                    cityId={profile?.city_id ?? null}
-                    onClose={() => setCreating(null)}
-                    onSaved={() => {
-                        setCreating(null);
-                        refreshAlerts();
-                        if (cityId) listUserIncidents(cityId, incidentDays).then(setIncidents).catch(() => {});
-                    }}
-                />
-            )}
-
             {/* barrio detail panel */}
             {barrio && (
                 <div className="absolute top-0 right-0 h-full w-full sm:w-80 z-30 bg-[#0d0d0d]/97 backdrop-blur border-l border-white/10 shadow-2xl p-5 overflow-y-auto text-zinc-200">
@@ -434,6 +514,82 @@ export default function OverviewMap() {
                     </div>
                 </div>
             )}
+          </div>
+
+          {/* ===== Crear incidencia / peligro (inline, bajo el mapa) ===== */}
+          <div id="inline-incidence-form" className="p-4 md:p-6 border-t border-white/10">
+            <div className="max-w-3xl mx-auto">
+              <div className="flex items-center gap-2 mb-4">
+                <span className="material-symbols-outlined text-red-500">add_circle</span>
+                <h2 className="font-black italic uppercase text-white tracking-tight">Crear incidencia / peligro</h2>
+              </div>
+
+              <label className="block text-[10px] uppercase tracking-widest text-zinc-500 font-bold mb-2">Tipo de incidencia</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+                {TYPES.map((t, i) => (
+                  <button key={t.label} type="button" onClick={() => setForm(f => ({ ...f, typeIdx: i }))}
+                    style={{ borderColor: form.typeIdx === i ? t.color : `${t.color}40` }}
+                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border bg-[#101014] text-left transition-all ${form.typeIdx === i ? 'bg-white/5' : ''}`}>
+                    <span className="material-symbols-outlined text-[18px]" style={{ color: t.color }}>{t.icon}</span>
+                    <span className="text-[12px] font-bold text-white leading-tight">{t.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 mb-2">
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest text-zinc-500 font-bold mb-1.5">Latitud</label>
+                  <input value={form.lat} onChange={e => setForm(f => ({ ...f, lat: e.target.value }))}
+                    inputMode="decimal" placeholder="ej. 38.4783"
+                    className="w-full bg-[#101014] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder-zinc-600 focus:outline-none focus:border-red-600" />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest text-zinc-500 font-bold mb-1.5">Longitud</label>
+                  <input value={form.lng} onChange={e => setForm(f => ({ ...f, lng: e.target.value }))}
+                    inputMode="decimal" placeholder="ej. -0.7925"
+                    className="w-full bg-[#101014] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder-zinc-600 focus:outline-none focus:border-red-600" />
+                </div>
+              </div>
+              <button type="button" onClick={() => { setCreateMode(true); setPublishMsg(null); mapRef.current?.getMap()?.getContainer()?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}
+                className="text-[11px] font-bold text-red-400 hover:text-red-300 mb-4 flex items-center gap-1">
+                <span className="material-symbols-outlined text-[14px]">my_location</span> Capturar del mapa (clica un punto arriba)
+              </button>
+
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest text-zinc-500 font-bold mb-1.5">Radio (m)</label>
+                  <select value={form.radius} onChange={e => setForm(f => ({ ...f, radius: Number(e.target.value) }))}
+                    className="w-full bg-[#101014] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600">
+                    {[50, 80, 100, 200, 500].map(r => <option key={r} value={r}>{r}m</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest text-zinc-500 font-bold mb-1.5">Expiración</label>
+                  <select value={form.expireH} onChange={e => setForm(f => ({ ...f, expireH: Number(e.target.value) }))}
+                    className="w-full bg-[#101014] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600">
+                    <option value={0}>Permanente</option>
+                    <option value={4}>4 horas</option>
+                    <option value={24}>24 horas</option>
+                    <option value={72}>3 días</option>
+                  </select>
+                </div>
+              </div>
+
+              <label className="block text-[10px] uppercase tracking-widest text-zinc-500 font-bold mb-1.5">Descripción / ubicación</label>
+              <input value={form.desc} onChange={e => setForm(f => ({ ...f, desc: e.target.value }))}
+                placeholder="ej. Farola apagada - Plaza Mayor"
+                className="w-full bg-[#101014] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder-zinc-600 focus:outline-none focus:border-red-600 mb-4" />
+
+              {publishMsg && (
+                <p className={`text-xs font-bold mb-3 ${publishMsg.ok ? 'text-emerald-400' : 'text-red-400'}`}>{publishMsg.text}</p>
+              )}
+
+              <button type="button" onClick={publishIncidence} disabled={publishing}
+                className="w-full py-3 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-xl font-black uppercase tracking-widest text-sm shadow-[0_6px_25px_rgba(220,38,38,0.4)]">
+                {publishing ? 'Publicando…' : 'Publicar zona de peligro'}
+              </button>
+            </div>
+          </div>
         </div>
     );
 }
