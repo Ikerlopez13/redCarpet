@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { supabase } from '../services/supabaseClient';
-import { getDashboardProfile, getCityBounds, type DashboardProfile } from './dashboardService';
+import { getDashboardProfile, getCityBounds, isDashboardPasswordVerified, clearDashboardPasswordVerified, type DashboardProfile } from './dashboardService';
 import { dt, getDashLang, setDashLang } from './i18n';
 import { Map as MapIcon, Bell, BarChart3, ScrollText, LogOut, ShieldAlert, UserRound } from 'lucide-react';
 
@@ -32,6 +32,13 @@ export default function DashboardLayout() {
 
     useEffect(() => {
         (async () => {
+            // Gate de contraseña por sesión de navegador: aunque la sesión de
+            // Supabase persista en localStorage, SIEMPRE se exige teclear la
+            // contraseña en cada sesión nueva antes de ver el panel.
+            if (!isDashboardPasswordVerified()) {
+                navigate('/dashboard/login', { replace: true });
+                return;
+            }
             const p = await getDashboardProfile();
             if (!p) {
                 navigate('/dashboard/login', { replace: true });
@@ -122,7 +129,7 @@ export default function DashboardLayout() {
                             </div>
                             <button
                                 className="w-full flex items-center justify-center gap-2 text-xs font-black uppercase tracking-wider text-zinc-400 hover:text-white bg-[#131316] border border-white/10 rounded-xl px-3 py-2.5 hover:bg-white/5"
-                                onClick={async () => { await supabase.auth.signOut(); navigate('/dashboard/login'); }}
+                                onClick={async () => { clearDashboardPasswordVerified(); await supabase.auth.signOut(); navigate('/dashboard/login'); }}
                             >
                                 <LogOut className="w-4 h-4" /> {dt('logout')}
                             </button>
@@ -143,7 +150,7 @@ export default function DashboardLayout() {
                             {label}
                         </NavLink>
                     ))}
-                    <button onClick={async () => { await supabase.auth.signOut(); navigate('/dashboard/login'); }}
+                    <button onClick={async () => { clearDashboardPasswordVerified(); await supabase.auth.signOut(); navigate('/dashboard/login'); }}
                         className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-bold uppercase tracking-wide text-zinc-500">
                         <LogOut className="w-5 h-5" /> {dt('logout')}
                     </button>

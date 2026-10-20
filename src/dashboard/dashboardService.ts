@@ -50,6 +50,28 @@ export interface NewAlert {
     daily_end?: string | null;
 }
 
+// Gate de contraseña por sesión de navegador. La sesión de Supabase persiste en
+// localStorage, así que sin esto un navegador donde ya se entró una vez pasaría al
+// panel SIN volver a pedir contraseña. Este flag vive en sessionStorage (se borra
+// al cerrar la pestaña/navegador), de modo que el panel SIEMPRE exige teclear la
+// contraseña en cada sesión nueva, aunque haya sesión de Supabase cacheada.
+const DASH_PW_GATE_KEY = 'rc_dash_pw_ok';
+
+/** Marca esta sesión de navegador como verificada por contraseña (lo pone el login). */
+export function markDashboardPasswordVerified(): void {
+    try { sessionStorage.setItem(DASH_PW_GATE_KEY, '1'); } catch { /* ignore */ }
+}
+
+/** ¿Se ha introducido la contraseña del panel en esta sesión de navegador? */
+export function isDashboardPasswordVerified(): boolean {
+    try { return sessionStorage.getItem(DASH_PW_GATE_KEY) === '1'; } catch { return false; }
+}
+
+/** Limpia el gate (al cerrar sesión): la próxima entrada volverá a pedir contraseña. */
+export function clearDashboardPasswordVerified(): void {
+    try { sessionStorage.removeItem(DASH_PW_GATE_KEY); } catch { /* ignore */ }
+}
+
 /** Session user's dashboard profile, or null when not an authority user. */
 export async function getDashboardProfile(): Promise<DashboardProfile | null> {
     const { data: { user } } = await supabase.auth.getUser();

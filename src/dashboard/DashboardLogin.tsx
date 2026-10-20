@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../services/supabaseClient';
-import { getDashboardProfile } from './dashboardService';
+import { getDashboardProfile, markDashboardPasswordVerified } from './dashboardService';
 import { dt } from './i18n';
 import { ShieldAlert } from 'lucide-react';
 
@@ -43,6 +43,9 @@ export default function DashboardLogin() {
             setBusy(false);
             return;
         }
+        // La contraseña correcta queda registrada SOLO para esta sesión de navegador:
+        // garantiza que el panel vuelva a pedirla en cada sesión nueva.
+        markDashboardPasswordVerified();
         navigate('/dashboard', { replace: true });
     };
 
