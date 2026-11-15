@@ -1128,5 +1128,26 @@
     "pending": "{{count}} positions en attente",
     "upload": "Dernier envoi confirmé : {{time}}",
     "upload_error": "Le dernier envoi a échoué. Un nouvel essai aura lieu au retour de la connexion."
+  },
+  "sos_hold": {
+    "hold_title": "Maintenez 3 s pour activer le SOS",
+    "release_to_cancel": "Relâchez pour annuler",
+    "activated": "SOS activé",
+    "aria_label": "SOS. Maintenez 3 secondes pour l'activer, ou appuyez une fois pour l'activer avec confirmation.",
+    "confirm_title": "Activer le SOS ?",
+    "confirm_body": "Nous préviendrons vos contacts de confiance et partagerons votre position et la vidéo. Pour aller plus vite, maintenez le bouton 3 secondes.",
+    "confirm_activate": "Activer le SOS",
+    "confirm_cancel": "Annuler",
+    "call112_title": "Voulez-vous appeler le {{number}} ?",
+    "call112_body": "Le clavier d'appel s'ouvrira pour appeler les urgences.",
+    "yes": "Oui",
+    "no": "Non",
+    "call112_manual_title": "Appelez le {{number}}",
+    "call112_manual_body": "Impossible d'ouvrir le clavier d'appel. Composez ce numéro depuis votre téléphone.",
+    "call112_simulated": "Simulation : dans l'app publiée, le clavier d'appel s'ouvrirait ici avec le {{number}}. Aucun appel n'a été passé.",
+    "close": "Fermer",
+    "activation_failed": "Nous n'avons pas pu prévenir vos contacts",
+    "activation_failed_hint": "Vérifiez votre connexion et réessayez. Si vous êtes en danger, appelez le {{number}}.",
+    "retry": "Réessayer"
   }
 }

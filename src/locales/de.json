@@ -1128,5 +1128,26 @@
     "pending": "{{count}} ausstehende Positionen",
     "upload": "Letzte bestätigte Übertragung: {{time}}",
     "upload_error": "Die letzte Übertragung ist fehlgeschlagen. Sie wird nach Wiederherstellung der Verbindung erneut versucht."
+  },
+  "sos_hold": {
+    "hold_title": "3 s gedrückt halten, um SOS zu aktivieren",
+    "release_to_cancel": "Loslassen zum Abbrechen",
+    "activated": "SOS aktiviert",
+    "aria_label": "SOS. 3 Sekunden gedrückt halten, um es zu aktivieren, oder einmal drücken, um es mit Bestätigung zu aktivieren.",
+    "confirm_title": "SOS aktivieren?",
+    "confirm_body": "Wir benachrichtigen deine Vertrauenskontakte und teilen deinen Standort und das Video. Schneller geht es, wenn du die Taste 3 Sekunden gedrückt hältst.",
+    "confirm_activate": "SOS aktivieren",
+    "confirm_cancel": "Abbrechen",
+    "call112_title": "Möchtest du die {{number}} anrufen?",
+    "call112_body": "Die Wähltastatur wird geöffnet, um den Notruf anzurufen.",
+    "yes": "Ja",
+    "no": "Nein",
+    "call112_manual_title": "Ruf die {{number}} an",
+    "call112_manual_body": "Die Wähltastatur konnte nicht geöffnet werden. Wähle diese Nummer auf deinem Telefon.",
+    "call112_simulated": "Simulation: In der veröffentlichten App würde sich hier die Wähltastatur mit der {{number}} öffnen. Es wurde nicht angerufen.",
+    "close": "Schließen",
+    "activation_failed": "Wir konnten deine Kontakte nicht benachrichtigen",
+    "activation_failed_hint": "Prüfe deine Verbindung und versuche es erneut. Wenn du in Gefahr bist, ruf die {{number}} an.",
+    "retry": "Erneut versuchen"
   }
 }

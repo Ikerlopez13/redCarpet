@@ -1128,5 +1128,26 @@
     "pending": "{{count}} locations waiting to upload",
     "upload": "Last confirmed upload: {{time}}",
     "upload_error": "The last upload failed. The native queue will retry when connectivity returns."
+  },
+  "sos_hold": {
+    "hold_title": "Hold for 3 s to activate SOS",
+    "release_to_cancel": "Release to cancel",
+    "activated": "SOS activated",
+    "aria_label": "SOS. Hold for 3 seconds to activate, or press once to activate with confirmation.",
+    "confirm_title": "Activate SOS?",
+    "confirm_body": "We will alert your trusted contacts and share your location and video. To do it faster, hold the button for 3 seconds.",
+    "confirm_activate": "Activate SOS",
+    "confirm_cancel": "Cancel",
+    "call112_title": "Do you want to call {{number}}?",
+    "call112_body": "The dialer will open to call emergency services.",
+    "yes": "Yes",
+    "no": "No",
+    "call112_manual_title": "Call {{number}}",
+    "call112_manual_body": "We could not open the dialer. Dial this number from your phone.",
+    "call112_simulated": "Simulation: in the published app the dialer would open here with {{number}}. No call was made.",
+    "close": "Close",
+    "activation_failed": "We could not alert your contacts",
+    "activation_failed_hint": "Check your connection and try again. If you are in danger, call {{number}}.",
+    "retry": "Try again"
   }
 }

@@ -1128,5 +1128,26 @@
     "pending": "{{count}} posizioni in attesa",
     "upload": "Ultimo invio confermato: {{time}}",
     "upload_error": "L’ultimo invio non è riuscito. Verrà ritentato al ripristino della connessione."
+  },
+  "sos_hold": {
+    "hold_title": "Tieni premuto 3 s per attivare l'SOS",
+    "release_to_cancel": "Rilascia per annullare",
+    "activated": "SOS attivato",
+    "aria_label": "SOS. Tieni premuto 3 secondi per attivarlo, oppure premi una volta per attivarlo con conferma.",
+    "confirm_title": "Attivare l'SOS?",
+    "confirm_body": "Avviseremo i tuoi contatti fidati e condivideremo la tua posizione e il video. Per fare prima, tieni premuto il pulsante 3 secondi.",
+    "confirm_activate": "Attiva SOS",
+    "confirm_cancel": "Annulla",
+    "call112_title": "Vuoi chiamare il {{number}}?",
+    "call112_body": "Si aprirà il tastierino per chiamare i servizi di emergenza.",
+    "yes": "Sì",
+    "no": "No",
+    "call112_manual_title": "Chiama il {{number}}",
+    "call112_manual_body": "Non siamo riusciti ad aprire il tastierino. Componi questo numero dal tuo telefono.",
+    "call112_simulated": "Simulazione: nell'app pubblicata qui si aprirebbe il tastierino con il {{number}}. Nessuna chiamata effettuata.",
+    "close": "Chiudi",
+    "activation_failed": "Non siamo riusciti ad avvisare i tuoi contatti",
+    "activation_failed_hint": "Controlla la connessione e riprova. Se sei in pericolo, chiama il {{number}}.",
+    "retry": "Riprova"
   }
 }

@@ -1135,5 +1135,26 @@
     "pending": "{{count}} posiciones pendientes de enviar",
     "upload": "Último envío confirmado: {{time}}",
     "upload_error": "El último envío falló. La cola nativa reintentará cuando recupere conexión."
+  },
+  "sos_hold": {
+    "hold_title": "Mantén pulsado 3 s para activar el SOS",
+    "release_to_cancel": "Suelta para cancelar",
+    "activated": "SOS activado",
+    "aria_label": "SOS. Mantén pulsado 3 segundos para activarlo, o pulsa una vez para activarlo con confirmación.",
+    "confirm_title": "¿Activar el SOS?",
+    "confirm_body": "Avisaremos a tus contactos de confianza y compartiremos tu ubicación y vídeo. Para hacerlo más rápido, mantén pulsado el botón 3 segundos.",
+    "confirm_activate": "Activar SOS",
+    "confirm_cancel": "Cancelar",
+    "call112_title": "¿Quieres llamar al {{number}}?",
+    "call112_body": "Se abrirá el marcador para llamar a emergencias.",
+    "yes": "Sí",
+    "no": "No",
+    "call112_manual_title": "Llama al {{number}}",
+    "call112_manual_body": "No hemos podido abrir el marcador. Marca este número desde tu teléfono.",
+    "call112_simulated": "Simulación: en la app publicada aquí se abriría el marcador con el {{number}}. No se ha llamado.",
+    "close": "Cerrar",
+    "activation_failed": "No hemos podido avisar a tus contactos",
+    "activation_failed_hint": "Comprueba tu conexión y reinténtalo. Si estás en peligro, llama al {{number}}.",
+    "retry": "Reintentar"
   }
 }

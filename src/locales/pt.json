@@ -1128,5 +1128,26 @@
     "pending": "{{count}} posições pendentes",
     "upload": "Último envio confirmado: {{time}}",
     "upload_error": "O último envio falhou. Será repetido quando a ligação regressar."
+  },
+  "sos_hold": {
+    "hold_title": "Mantém premido 3 s para ativar o SOS",
+    "release_to_cancel": "Solta para cancelar",
+    "activated": "SOS ativado",
+    "aria_label": "SOS. Mantém premido 3 segundos para o ativar, ou prime uma vez para o ativar com confirmação.",
+    "confirm_title": "Ativar o SOS?",
+    "confirm_body": "Vamos avisar os teus contactos de confiança e partilhar a tua localização e vídeo. Para ser mais rápido, mantém o botão premido 3 segundos.",
+    "confirm_activate": "Ativar SOS",
+    "confirm_cancel": "Cancelar",
+    "call112_title": "Queres ligar para o {{number}}?",
+    "call112_body": "O marcador será aberto para ligar para as emergências.",
+    "yes": "Sim",
+    "no": "Não",
+    "call112_manual_title": "Liga para o {{number}}",
+    "call112_manual_body": "Não foi possível abrir o marcador. Marca este número no teu telemóvel.",
+    "call112_simulated": "Simulação: na app publicada, o marcador abriria aqui com o {{number}}. Não foi feita nenhuma chamada.",
+    "close": "Fechar",
+    "activation_failed": "Não foi possível avisar os teus contactos",
+    "activation_failed_hint": "Verifica a ligação e tenta novamente. Se estiveres em perigo, liga para o {{number}}.",
+    "retry": "Tentar novamente"
   }
 }

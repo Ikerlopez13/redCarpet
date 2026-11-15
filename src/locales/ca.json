@@ -1128,5 +1128,26 @@
     "pending": "{{count}} posicions pendents d’enviar",
     "upload": "Últim enviament confirmat: {{time}}",
     "upload_error": "L’últim enviament ha fallat. Es tornarà a intentar quan es recuperi la connexió."
+  },
+  "sos_hold": {
+    "hold_title": "Mantén premut 3 s per activar el SOS",
+    "release_to_cancel": "Deixa anar per cancel·lar",
+    "activated": "SOS activat",
+    "aria_label": "SOS. Mantén premut 3 segons per activar-lo, o prem una vegada per activar-lo amb confirmació.",
+    "confirm_title": "Vols activar el SOS?",
+    "confirm_body": "Avisarem els teus contactes de confiança i compartirem la teva ubicació i vídeo. Per fer-ho més de pressa, mantén premut el botó 3 segons.",
+    "confirm_activate": "Activar SOS",
+    "confirm_cancel": "Cancel·lar",
+    "call112_title": "Vols trucar al {{number}}?",
+    "call112_body": "S'obrirà el marcador per trucar a emergències.",
+    "yes": "Sí",
+    "no": "No",
+    "call112_manual_title": "Truca al {{number}}",
+    "call112_manual_body": "No hem pogut obrir el marcador. Marca aquest número des del teu telèfon.",
+    "call112_simulated": "Simulació: a l'app publicada aquí s'obriria el marcador amb el {{number}}. No s'ha trucat.",
+    "close": "Tancar",
+    "activation_failed": "No hem pogut avisar els teus contactes",
+    "activation_failed_hint": "Comprova la connexió i torna-ho a provar. Si estàs en perill, truca al {{number}}.",
+    "retry": "Torna-ho a provar"
   }
 }
