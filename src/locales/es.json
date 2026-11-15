@@ -418,7 +418,7 @@
     "driving": "Coche",
     "family_journeys": "Trayectos de Familiares",
     "saved_destinations": "Destinos Guardados",
-    "safe_route": "Ruta Segura",
+    "safe_route": "Ruta Inteligente",
     "smart_desc": "Analizada para tu tranquilidad",
     "fast_route": "Ruta Rápida",
     "caution": "Precaución",
@@ -513,7 +513,7 @@
     "clean_energy_desc": "Energía limpia equivalente"
   },
   "navigation": {
-    "loading": "Preparando tu ruta segura...",
+    "loading": "Preparando tu ruta inteligente...",
     "arrival": "Llegada a las {{time}}",
     "finish": "Finalizar",
     "continue_straight": "Sigue recto",
@@ -1111,7 +1111,9 @@
     "estimate": "Estimación orientativa: 0,12 kg de CO₂ por km a pie o en bicicleta frente a un trayecto equivalente en coche. Incluye el historial registrado. No son créditos de carbono."
   },
   "location_freshness": {
-    "updated": "Última ubicación: {{time}} · hace {{minutes}} min"
+    "updated": "Última ubicación: {{time}} · hace {{minutes}} min",
+    "live": "En directo",
+    "last_seen": "Visto {{time}}"
   },
   "location_authorization_alert": {
     "title_disabled": "La ubicación en segundo plano no está activada",

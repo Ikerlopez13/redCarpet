@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RedCarpet × KnowUrbanNet · Propuesta de piloto KUN Global Community</title>
+<meta name="description" content="Propuesta de piloto: RedCarpet lanza y dinamiza la KUN Global Community con tecnología de participación y un plan de activación." />
+<link rel="icon" href="../logo.png" />
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --red:#FF3131; --red2:#c81e1e; --redbg:rgba(255,49,49,.10); --redln:rgba(255,49,49,.35);
+    --bg:#0a0a0a; --card:#141414; --card2:#1d1d1d; --line:rgba(255,255,255,.10);
+    --txt:#ffffff; --mut:#a3a3a3; --dim:#737373;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:72px}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:'Inter',Arial,sans-serif;-webkit-font-smoothing:antialiased;font-size:16px;overflow-x:hidden}
+  .ms{font-family:'Material Symbols Outlined';line-height:1;vertical-align:middle;font-feature-settings:'liga';-webkit-font-feature-settings:'liga'}
+  button,select{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  a{color:inherit;text-decoration:none}
+  img{max-width:100%}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+  .rc b.r,.r{color:var(--red)}
+
+  /* header */
+  header{position:sticky;top:0;z-index:40;background:rgba(10,10,10,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  header .wrap{display:flex;align-items:center;gap:12px;height:62px}
+  header img{width:32px;height:32px;border-radius:8px}
+  .brand{font-weight:900;font-size:16px;letter-spacing:-.2px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .brand .x{color:var(--dim);font-weight:600}
+  .brand .k{font-weight:800;letter-spacing:.3px}
+  header .cta{margin-left:auto;background:var(--red);color:#fff;font-weight:800;font-size:14px;padding:9px 14px;border-radius:10px;white-space:nowrap}
+  @media(max-width:560px){.brand .k,.brand .x{display:none}header .cta{font-size:13px;padding:8px 12px}}
+
+  /* type */
+  section{padding:72px 0 0}
+  .eyebrow{font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--red);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  h1{margin:0;font-size:52px;font-weight:900;letter-spacing:-1.8px;line-height:1.05;max-width:900px}
+  h2{margin:0 0 12px;font-size:34px;font-weight:900;letter-spacing:-1px;line-height:1.12;max-width:820px}
+  .lead{font-size:18px;color:var(--mut);margin:0 0 28px;max-width:760px;line-height:1.55}
+  @media(max-width:700px){h1{font-size:34px;letter-spacing:-1px}h2{font-size:26px}.lead{font-size:16px}section{padding-top:56px}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  @media(max-width:900px){.grid3,.grid4{grid-template-columns:1fr 1fr}}
+  @media(max-width:700px){.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+  .btn{background:var(--red);color:#fff;border-radius:12px;padding:14px 20px;font-weight:800;font-size:16px;display:inline-flex;align-items:center;gap:8px}
+  .btn.sec{background:transparent;border:1px solid var(--line);color:#fff}
+  .btn.sm{padding:10px 14px;font-size:14px;border-radius:10px}
+  .pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;background:var(--card2);color:#e5e5e5;border:1px solid var(--line)}
+  .pill.r{background:var(--redbg);color:#ffb3b3;border-color:var(--redln)}
+  .pill.w{background:#fff;color:#0a0a0a;border-color:#fff}
+  .note{font-size:13px;color:var(--dim);margin-top:14px;display:flex;align-items:flex-start;gap:7px;line-height:1.5}
+
+  /* hero */
+  .hero{padding:64px 0 0}
+  .hero .sub{font-size:19px;color:var(--mut);margin:20px 0 30px;max-width:760px;line-height:1.55}
+  .hero .sub b{color:#fff}
+  .roles{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px}
+  @media(max-width:700px){.roles{grid-template-columns:1fr}.hero{padding-top:40px}.hero .sub{font-size:16px}}
+  .role{border-radius:18px;padding:22px;border:1px solid var(--line);background:var(--card)}
+  .role.rc{border-color:var(--redln);background:linear-gradient(180deg,rgba(255,49,49,.10),rgba(255,49,49,.02))}
+  .role .who{font-size:13px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--mut)}
+  .role.rc .who{color:var(--red)}
+  .role h3{margin:6px 0 12px;font-size:22px;font-weight:900}
+  .role ul{margin:0;padding:0;list-style:none;font-size:16px;line-height:1.5}
+  .role li{display:flex;gap:10px;padding:6px 0}
+  .role li .ms{font-size:20px;color:var(--mut)}
+  .role.rc li .ms{color:var(--red)}
+
+  /* reto */
+  .num{font-size:15px;font-weight:900;color:var(--red);margin-bottom:10px}
+  .reto h3{margin:0 0 8px;font-size:21px;font-weight:800;line-height:1.25}
+  .reto p{margin:0;font-size:16px;color:var(--mut);line-height:1.5}
+  .punch{margin-top:20px;font-size:24px;font-weight:900;letter-spacing:-.5px;padding:22px 24px;border-radius:18px;background:var(--red);color:#fff;display:flex;align-items:center;gap:12px}
+  @media(max-width:700px){.punch{font-size:19px}}
+
+  /* mecánicas */
+  .mech{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+  .mech .hd{padding:18px 20px 12px;display:flex;align-items:center;gap:12px}
+  .mech .ic{width:44px;height:44px;border-radius:12px;background:var(--redbg);color:var(--red);display:grid;place-items:center;flex:none}
+  .mech .hd h3{margin:0;font-size:22px;font-weight:900}
+  .mech .row{padding:14px 20px;border-top:1px solid var(--line);font-size:15.5px;line-height:1.5}
+  .mech .row .lb{font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+  .mech .row.kun{background:#fff;color:#0a0a0a}
+  .mech .row.kun .lb{color:var(--red2)}
+  .shots{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+  @media(max-width:700px){.shots{grid-template-columns:1fr}}
+  .shot{margin:0;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+  .shot img{display:block;width:100%;height:auto}
+  .shot figcaption{padding:16px 20px 20px;font-size:15.5px;color:var(--mut);line-height:1.5}
+  .shot figcaption b{display:block;color:#fff;font-size:18px;margin-bottom:4px}
+
+  /* embudo */
+  .funnel{display:flex;flex-direction:column;gap:12px}
+  .step{display:grid;grid-template-columns:auto 1fr 1fr;gap:20px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin-left:calc(var(--i)*28px);margin-right:calc((3 - var(--i))*28px)}
+  @media(max-width:800px){.step{grid-template-columns:1fr;gap:10px;margin:0}}
+  .step .n{width:52px;height:52px;border-radius:14px;background:var(--red);color:#fff;font-weight:900;font-size:22px;display:grid;place-items:center}
+  .step h3{margin:0 0 4px;font-size:21px;font-weight:900}
+  .step .what{font-size:15.5px;color:var(--mut);line-height:1.5}
+  .step .kpi{background:var(--card2);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.45}
+  .step .kpi .lb{font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--red);margin-bottom:3px}
+
+  /* plataforma */
+  .browser{background:#0e0e0e;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+  .bbar{display:flex;align-items:center;gap:7px;padding:12px 16px;border-bottom:1px solid var(--line);background:#080808}
+  .bbar i{width:11px;height:11px;border-radius:50%;background:#2a2a2a;display:inline-block}
+  .bbar .url{margin-left:10px;flex:1;min-width:0;background:var(--card2);border-radius:8px;padding:6px 12px;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ptop{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+  .ptop .lbl{font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--dim);margin-right:4px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .chip{font-size:14px;font-weight:700;padding:8px 13px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+  .chip.on{background:var(--red);border-color:var(--red);color:#fff}
+  .chip.fon{background:#fff;border-color:#fff;color:#0a0a0a}
+  .bwrap{display:grid;grid-template-columns:210px 1fr;min-height:420px}
+  @media(max-width:760px){.bwrap{grid-template-columns:1fr;min-height:0}.bnav{display:flex;overflow-x:auto;border-right:none!important;border-bottom:1px solid var(--line)}}
+  .bnav{border-right:1px solid var(--line);padding:12px}
+  .bnav button{display:flex;align-items:center;gap:9px;width:100%;padding:11px 12px;border-radius:10px;font-size:15px;font-weight:600;color:var(--mut);white-space:nowrap}
+  .bnav button.on{background:var(--redbg);color:#fff}
+  .bmain{padding:18px;min-width:0}
+  .post{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;background:var(--card)}
+  .post .meta{font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .post h4{margin:8px 0 6px;font-size:17px;font-weight:800;line-height:1.3}
+  .post p{margin:0;font-size:15px;color:var(--mut);line-height:1.5}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .act{font-size:13.5px;font-weight:700;padding:8px 12px;border-radius:9px;background:var(--card2);border:1px solid var(--line);display:inline-flex;align-items:center;gap:6px}
+  .act.ok{background:var(--redbg);border-color:var(--redln);color:#fff}
+  .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none;color:#0a0a0a;background:#fff}
+
+  /* piloto */
+  .road{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  @media(max-width:900px){.road{grid-template-columns:1fr}}
+  .ph{padding:20px;border-right:1px solid var(--line);background:var(--card)}
+  @media(max-width:900px){.ph{border-right:none;border-bottom:1px solid var(--line)}}
+  .ph:last-child{border:none}
+  .ph .d{font-size:13px;color:var(--red);font-weight:900;text-transform:uppercase;letter-spacing:.5px}
+  .ph .kun{font-size:14px;color:var(--mut);margin:8px 0 12px;line-height:1.45}
+  .ph .us{font-size:16px;font-weight:700;line-height:1.4;padding-top:12px;border-top:1px dashed var(--line)}
+  .ph .us .lb{font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--red);margin-bottom:4px}
+  .modular{margin-top:16px;display:flex;align-items:center;gap:12px;padding:18px 22px;border-radius:16px;background:#fff;color:#0a0a0a;font-size:18px;font-weight:800}
+  .modular .ms{color:var(--red);font-size:26px}
+  @media(max-width:700px){.modular{font-size:16px}}
+
+  /* kpis */
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .kpi .ms{font-size:30px;color:var(--red)}
+  .kpi h3{margin:12px 0 6px;font-size:19px;font-weight:900}
+  .kpi p{margin:0;font-size:15px;color:var(--mut);line-height:1.5}
+
+  /* data lab */
+  .mapcard{padding:0;overflow:hidden;position:relative}
+  #map{width:100%;height:440px}
+  @media(max-width:700px){#map{height:360px}}
+  .mhead{position:absolute;top:0;left:0;right:0;z-index:5;padding:12px;background:linear-gradient(180deg,rgba(10,10,10,.92),transparent);display:flex;flex-wrap:wrap;gap:6px}
+  .mhead .chip{font-size:13px;padding:7px 11px;background:rgba(29,29,29,.94)}
+  .mhead .chip.on{background:var(--red)}
+  .slider{position:absolute;left:12px;right:12px;bottom:12px;z-index:5;background:rgba(14,14,14,.94);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;font-size:13px}
+  .slider input{flex:1;min-width:0;accent-color:var(--red)}
+  .slider b{min-width:96px;font-size:14px}
+  .grad{width:60px;height:7px;border-radius:4px;background:linear-gradient(90deg,#3a0b0b,#c81e1e,#FF3131,#fff)}
+  @media(max-width:560px){.mleg{display:none}}
+  .insight .row{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .insight .row:last-child{border:none}
+  .bar{height:6px;border-radius:4px;background:var(--card2);overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--red);border-radius:4px;transition:width .5s}
+  .quote{border-left:3px solid var(--red);padding:10px 14px;background:var(--redbg);border-radius:0 12px 12px 0;font-size:15px;line-height:1.5;margin-top:14px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  select{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:15px;font-weight:600;color:#fff;max-width:100%}
+  .report{background:#fff;color:#111;border-radius:16px;padding:24px;position:relative;overflow:hidden}
+  .report .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:3px solid var(--red);padding-bottom:12px;flex-wrap:wrap}
+  .report .tag{font-size:11px;font-weight:800;letter-spacing:1px;color:var(--red2);text-transform:uppercase}
+  .report h3{margin:6px 0 0;font-size:22px;font-weight:900;letter-spacing:-.5px;line-height:1.15}
+  .report .by{font-size:12px;color:#555;line-height:1.5}
+  .report .rk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+  @media(max-width:560px){.report .rk{grid-template-columns:1fr}}
+  .report .rk div{background:#f4f4f4;border-radius:10px;padding:12px}
+  .report .rk b{font-size:21px;font-weight:900;display:block}
+  .report .rk span{font-size:12px;color:#555}
+  .report p{font-size:15px;line-height:1.6;color:#2a2a2a;margin:10px 0}
+  .warn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#fff;background:#262626;border:1px solid var(--line);padding:5px 10px;border-radius:999px}
+
+  /* ciudades + equipo */
+  .city{display:flex;gap:14px;align-items:flex-start}
+  .city .ic{width:48px;height:48px;border-radius:14px;background:var(--redbg);color:var(--red);display:grid;place-items:center;flex:none}
+  .city h3{margin:0 0 6px;font-size:19px;font-weight:900}
+  .city p{margin:0;font-size:15.5px;color:var(--mut);line-height:1.5}
+  .person{display:flex;gap:16px;align-items:center}
+  .person .ph2{width:64px;height:64px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:900;font-size:22px;flex:none}
+  .person b{font-size:19px;display:block}
+  .person span{font-size:15px;color:var(--mut)}
+  .close{margin-top:40px;border-radius:24px;padding:44px 32px;background:var(--red);color:#fff;text-align:center}
+  .close h2{margin:0 auto 18px;color:#fff}
+  .close .ct{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:18px;font-weight:700}
+  .close .ct a{background:#fff;color:#0a0a0a;padding:13px 18px;border-radius:12px;display:inline-flex;align-items:center;gap:8px;word-break:break-all}
+  @media(max-width:700px){.close{padding:32px 18px}.close .ct{font-size:15px}}
+  footer{margin:40px 0 0;padding:22px 0 40px;border-top:1px solid var(--line);font-size:14px;color:var(--dim);text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img src="../logo.png" alt="RedCarpet"/>
+    <div class="brand"><span><span class="r">Red</span>Carpet</span><span class="x">×</span><span class="k">KnowUrbanNet</span></div>
+    <a class="cta" href="#piloto">Ver el piloto</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 1. HERO -->
+  <div class="hero">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">groups</span> Propuesta de piloto · KUN Global Community</div>
+    <h1>Convertimos vuestro conocimiento en una comunidad <span class="r">que participa.</span></h1>
+    <a class="btn" style="margin-top:30px" href="#piloto">Ver la propuesta de piloto <span class="ms" style="font-size:20px">arrow_downward</span></a>
+
+    <div class="roles">
+      <div class="role">
+        <div class="who">KnowUrbanNet pone</div>
+        <h3>El conocimiento y la red</h3>
+        <ul>
+          <li><span class="ms">school</span>Contenido experto: informes, KUNtalks, cursos, artículos y debates.</li>
+          <li><span class="ms">hub</span>Su red de contactos: ciudades, universidades y profesionales.</li>
+          <li><span class="ms">verified</span>El criterio editorial de los tres hubs.</li>
+        </ul>
+      </div>
+      <div class="role rc">
+        <div class="who">RedCarpet pone</div>
+        <h3>La participación y el crecimiento</h3>
+        <ul>
+          <li><span class="ms">touch_app</span>Tecnología de participación probada en nuestra app.</li>
+          <li><span class="ms">campaign</span>Un plan para captar y activar miembros.</li>
+          <li><span class="ms">monitoring</span>KPIs desde el primer día.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. RETO -->
+  <section id="reto">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">lightbulb</span> El reto · lo que hemos entendido</div>
+    <h2>El contenido no es el problema. La participación, sí.</h2>
+    <div class="grid3 reto">
+      <div class="card"><div class="num">01</div><h3>Publicar conocimiento es fácil</h3><p>KnowUrbanNet ya tiene informes, cursos y talks. El contenido existe.</p></div>
+      <div class="card"><div class="num">02</div><h3>Lo difícil es que la gente entre, aporte y vuelva</h3><p>Una plataforma sin actividad se queda en un archivo. Hace falta un motivo para volver.</p></div>
+      <div class="card"><div class="num">03</div><h3>La confianza es la clave</h3><p>Los miembros participan cuando saben que lo que se comparte es fiable y está revisado.</p></div>
+    </div>
+    <div class="punch"><span class="ms" style="font-size:30px">check_circle</span> Ese es exactamente el problema que hemos resuelto en RedCarpet.</div>
+  </section>
+
+  <!-- 3. MECÁNICAS -->
+  <section id="participacion">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">touch_app</span> Cómo hacemos que la gente participe</div>
+    <h2>Lo que ya funciona en RedCarpet, aplicado a la KUN Global Community</h2>
+    <p class="lead">En nuestra app, la ciudadanía publica reportes urbanos y otros usuarios los confirman o desmienten en tiempo real. Las mismas mecánicas sirven para una comunidad de conocimiento.</p>
+    <div class="grid2">
+      <div class="mech">
+        <div class="hd"><div class="ic"><span class="ms">add_circle</span></div><h3>Publicar</h3></div>
+        <div class="row"><div class="lb">En RedCarpet</div>Los usuarios publican reportes de incidencias urbanas desde el mapa.</div>
+        <div class="row kun"><div class="lb">En la KUN Global Community</div>Los miembros publican casos, ideas y recursos en cada hub.</div>
+      </div>
+      <div class="mech">
+        <div class="hd"><div class="ic"><span class="ms">thumbs_up_down</span></div><h3>Validar</h3></div>
+        <div class="row"><div class="lb">En RedCarpet</div>Quien pasa por el lugar confirma «Sigue aquí» o marca «Ya no está».</div>
+        <div class="row kun"><div class="lb">En la KUN Global Community</div>Validación entre pares y comité editorial. El conocimiento gana confianza.</div>
+      </div>
+      <div class="mech">
+        <div class="hd"><div class="ic"><span class="ms">military_tech</span></div><h3>Reconocer</h3></div>
+        <div class="row"><div class="lb">En RedCarpet</div>Puntos, reportes verificados e insignias por aportación, además de GreenCarpet.</div>
+        <div class="row kun"><div class="lb">En la KUN Global Community</div>Reputación e insignias por hub para quien aporta.</div>
+      </div>
+      <div class="mech">
+        <div class="hd"><div class="ic"><span class="ms">shield</span></div><h3>Moderar</h3></div>
+        <div class="row"><div class="lb">En RedCarpet</div>Control de calidad: solo se puede marcar una falsa alarma estando cerca del lugar.</div>
+        <div class="row kun"><div class="lb">En la KUN Global Community</div>Moderación y curación de contenido por el comité editorial.</div>
+      </div>
+    </div>
+    <div class="shots">
+      <figure class="shot"><img src="reporta-confirma.jpg" alt="App RedCarpet: pantalla Reportar incidencia y alerta activa con Confirmar (sigue ahí) o Falsa alarma / ya no está" loading="lazy" />
+        <figcaption><b>Publicar y validar</b>Cualquier usuario reporta lo que ve. Quien pasa por el lugar lo confirma o lo desmiente.</figcaption></figure>
+      <figure class="shot"><img src="contactos-invitar.jpg" alt="App RedCarpet: ubicación en directo del círculo de confianza e invitación de contactos por WhatsApp" loading="lazy" />
+        <figcaption><b>Invitar en un toque</b>Los usuarios suman a su círculo por WhatsApp en segundos. La misma lógica para que cada embajador invite a su red.</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- 4. ACTIVACIÓN -->
+  <section id="activacion">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">trending_up</span> Plan de activación</div>
+    <h2>De 48 expertos a una comunidad global</h2>
+    <p class="lead">Crecemos por círculos: primero el núcleo, después su entorno y, por último, el público. Cada paso tiene una acción concreta y un indicador.</p>
+    <div class="funnel">
+      <div class="step" style="--i:0"><div class="n">1</div><div><h3>Núcleo</h3><div class="what">Los 48 miembros como embajadores. Alta acompañada, perfil completo y primera aportación de cada uno.</div></div><div class="kpi"><div class="lb">KPI</div>% de embajadores con perfil activo y al menos una aportación.</div></div>
+      <div class="step" style="--i:1"><div class="n">2</div><div><h3>Red cercana</h3><div class="what">Cada embajador invita a universidades, ayuntamientos y profesionales de su entorno con su propio enlace de invitación.</div></div><div class="kpi"><div class="lb">KPI</div>Invitaciones aceptadas por embajador.</div></div>
+      <div class="step" style="--i:2"><div class="n">3</div><div><h3>Contenido que atrae</h3><div class="what">KUNtalks, informes y debates difundidos en redes, siempre con un enlace para entrar a participar.</div></div><div class="kpi"><div class="lb">KPI</div>Registros generados por cada contenido publicado.</div></div>
+      <div class="step" style="--i:3"><div class="n">4</div><div><h3>Comunidad abierta</h3><div class="what">Lanzamiento público y campaña de captación con la comunidad ya activa.</div></div><div class="kpi"><div class="lb">KPI</div>Miembros activos y retención a 30 días.</div></div>
+    </div>
+  </section>
+
+  <!-- 5. PLATAFORMA -->
+  <section id="plataforma">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">devices</span> Así se vería la plataforma</div>
+    <h2>Tres hubs, cinco formatos y una comunidad que aporta</h2>
+    <p class="lead">Maqueta orientativa. Pulsa los hubs, los formatos y los módulos. El diseño final se define con vosotros.</p>
+    <div class="browser">
+      <div class="bbar"><i></i><i></i><i></i><div class="url">KUN Global Community · maqueta orientativa</div></div>
+      <div class="ptop">
+        <div class="chips"><span class="lbl">Hub</span><span id="hubs" class="chips"></span></div>
+        <div class="chips"><span class="lbl">Formato</span><span id="fmts" class="chips"></span></div>
+      </div>
+      <div class="bwrap">
+        <div class="bnav" id="bnav"></div>
+        <div class="bmain" id="bmain"></div>
+      </div>
+    </div>
+    <div class="note"><span class="ms" style="font-size:16px">info</span> Contenidos y nombres de ejemplo. Ninguno corresponde a miembros o publicaciones reales.</div>
+  </section>
+
+  <!-- 6. PILOTO -->
+  <section id="piloto">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">timeline</span> El piloto, fase a fase</div>
+    <h2>Doce meses, siguiendo vuestro calendario</h2>
+    <p class="lead">Arriba, el hito previsto para la KUN Global Community. Abajo, lo que aporta RedCarpet en comunidad.</p>
+    <div class="road">
+      <div class="ph"><div class="d">Ene–Feb 2027</div><div class="kun">Arranque y entrega de contenidos existentes.</div><div class="us"><div class="lb">RedCarpet</div>Diseño de la comunidad, mecánicas de participación y plan de activación.</div></div>
+      <div class="ph"><div class="d">Abr 2027</div><div class="kun">Carga inicial de contenido.</div><div class="us"><div class="lb">RedCarpet</div>Carga inicial y primeros miembros embajadores.</div></div>
+      <div class="ph"><div class="d">Jun 2027</div><div class="kun">Beta cerrada con el comité editorial.</div><div class="us"><div class="lb">RedCarpet</div>Beta cerrada con el núcleo y primer KUNtalk.</div></div>
+      <div class="ph"><div class="d">Oct 2027</div><div class="kun">Lanzamiento público del piloto.</div><div class="us"><div class="lb">RedCarpet</div>Lanzamiento público y campaña de captación.</div></div>
+      <div class="ph"><div class="d">Nov 2027–Ene 2028</div><div class="kun">Revisión y decisión de escalado.</div><div class="us"><div class="lb">RedCarpet</div>Medición, informe de impacto y propuesta de escalado.</div></div>
+    </div>
+    <div class="modular"><span class="ms">tune</span> Piloto modular: cada fase se puede contratar por separado y se ajusta a vuestro presupuesto.</div>
+  </section>
+
+  <!-- 7. KPIs -->
+  <section id="kpis">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">monitoring</span> KPIs desde el día 1</div>
+    <h2>Qué mediremos</h2>
+    <p class="lead">Indicadores visibles desde el arranque. Los objetivos se fijan con vosotros al inicio del piloto.</p>
+    <div class="grid3">
+      <div class="kpi"><span class="ms">person_check</span><h3>Miembros activos</h3><p>Quién entra y participa cada mes, no solo quién se registra.</p></div>
+      <div class="kpi"><span class="ms">edit_note</span><h3>% de miembros que publican</h3><p>Cuántos pasan de leer a aportar.</p></div>
+      <div class="kpi"><span class="ms">thumbs_up_down</span><h3>Validaciones por contenido</h3><p>Cuánta revisión entre pares recibe cada aportación.</p></div>
+      <div class="kpi"><span class="ms">event_repeat</span><h3>Retención a 30 días</h3><p>Cuántos miembros vuelven un mes después.</p></div>
+      <div class="kpi"><span class="ms">podcasts</span><h3>Asistencia a KUNtalks y debates</h3><p>Participación en directo y en diferido.</p></div>
+      <div class="kpi" style="background:var(--red);border-color:var(--red)"><span class="ms" style="color:#fff">dashboard</span><h3>Un panel compartido</h3><p style="color:#fff">Todos los indicadores, visibles para KnowUrbanNet en todo momento.</p></div>
+    </div>
+  </section>
+
+  <!-- 8. DATA LAB -->
+  <section id="datos">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">map</span> Extra · contenido de arranque con datos urbanos</div>
+    <h2>Un caso práctico real para los primeros contenidos</h2>
+    <p class="lead">Además, podemos aportar un caso práctico real para los primeros informes, KUNtalks y cursos: cómo se mueve y cómo se siente la ciudad según la hora.</p>
+    <div style="margin-bottom:14px"><span class="warn"><span class="ms" style="font-size:15px">warning</span> Datos simulados · demo ilustrativa</span></div>
+    <div class="grid2" style="grid-template-columns:1.4fr 1fr">
+      <div class="card mapcard">
+        <div class="mhead" id="layers"></div>
+        <div id="map"></div>
+        <div class="slider">
+          <span class="ms" style="font-size:20px;color:var(--red)">schedule</span>
+          <b id="hour-l">22:00 · noche</b>
+          <input type="range" min="0" max="23" value="22" id="hour" aria-label="Hora del día" />
+          <span class="mleg" style="display:flex;align-items:center;gap:6px;color:var(--mut)">Baja<span class="grad"></span>Alta</span>
+        </div>
+      </div>
+      <div class="card insight">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:20px" id="d-name">Ciutat Vella</b><span class="pill r" id="d-layer">Inclusión</span></div>
+        <div style="font-size:14px;color:var(--mut);margin:4px 0 8px" id="d-sub"></div>
+        <div id="d-rows"></div>
+        <div class="quote" id="d-quote"></div>
+        <button class="btn sm" style="margin-top:14px" onclick="toReport()"><span class="ms" style="font-size:18px">description</span> Ver como informe KUN</button>
+      </div>
+    </div>
+    <div id="report-anchor" style="margin-top:16px">
+      <div class="ctrls">
+        <select id="r-dist" aria-label="Distrito"></select>
+        <select id="r-topic" aria-label="Tema">
+          <option value="night">Movilidad nocturna y género</option>
+          <option value="walk">Caminabilidad y movilidad sostenible</option>
+          <option value="sos">Incidencias y gobernanza del dato</option>
+          <option value="gap">Brecha digital</option>
+        </select>
+        <button class="btn sm" onclick="renderReport()"><span class="ms" style="font-size:18px">refresh</span> Generar</button>
+      </div>
+      <div class="report" id="report"></div>
+    </div>
+  </section>
+
+  <!-- 9. CIUDADES -->
+  <section id="ciudades">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">apartment</span> De la red a las ciudades</div>
+    <h2>Un caso que la red puede llevar a los ayuntamientos</h2>
+    <div class="grid2">
+      <div class="card city"><div class="ic"><span class="ms">account_balance</span></div><div><h3>KnowUrbanNet asesora a ayuntamientos</h3><p>Formación, informes y asesoramiento estratégico al sector público.</p></div></div>
+      <div class="card city"><div class="ic"><span class="ms">smartphone</span></div><div><h3>RedCarpet tiene producto para ambos lados</h3><p>App para la ciudadanía (rutas, trayecto compartido, SOS y reportes) y panel de incidencias para ayuntamientos.</p></div></div>
+    </div>
+    <p class="lead" style="margin-top:20px">Juntos, la comunidad puede convertir un informe en un piloto concreto en una ciudad de la red.</p>
+  </section>
+
+  <!-- 10. EQUIPO -->
+  <section id="equipo">
+    <div class="eyebrow"><span class="ms" style="font-size:18px">badge</span> Equipo</div>
+    <h2>Quién está detrás</h2>
+    <div class="grid2">
+      <div class="card person"><div class="ph2">RR</div><div><b>Roger Rosell Campanera</b><span>CEO &amp; Founder</span></div></div>
+      <div class="card person"><div class="ph2">IL</div><div><b>Iker López Alegre</b><span>CTO</span></div></div>
+    </div>
+    <p class="note" style="font-size:15px"><span class="ms" style="font-size:18px">groups</span> Con el respaldo de un equipo de marketing, producción y asesoría.</p>
+
+    <div class="close">
+      <h2>Diseñemos juntos el piloto según vuestro presupuesto.</h2>
+      <div class="ct">
+        <a href="mailto:colaboraciones.redcarpet@gmail.com"><span class="ms" style="color:var(--red)">mail</span>colaboraciones.redcarpet@gmail.com</a>
+        <a href="tel:+34660107007"><span class="ms" style="color:var(--red)">call</span>+34 660107007</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>Propuesta para KnowUrbanNet · Octubre 2026 · Demo ilustrativa</footer>
+</main>
+
+<script>
+/* ---------- plataforma (maqueta) ---------- */
+const HUBS=[['psychology','Humanismo digital'],['account_balance','Gobernanza global'],['location_city','Smart cities']];
+const FMTS=[['summarize','Informes'],['podcasts','KUNtalks'],['school','Cursos'],['edit_note','Artículos'],['forum','Debates']];
+let hubI=2, fmtI=-1, mod=0;
+const EX={
+  0:{case:'Ética del dato de ubicación en la ciudad',idea:'¿Puede la tecnología acompañar sin vigilar?',debate:'¿Quién debe decidir qué datos urbanos se comparten?'},
+  1:{case:'Modelos de gobernanza del dato urbano',idea:'Cooperación entre ciudades para compartir buenas prácticas',debate:'¿Qué papel deben tener los ayuntamientos en las plataformas urbanas?'},
+  2:{case:'Rutas más seguras para caminar de noche',idea:'Piloto de participación ciudadana en un barrio',debate:'¿Debe la percepción de seguridad ser un criterio del planeamiento urbano?'},
+};
+function MODS(){
+  const e=EX[hubI], h=HUBS[hubI][1];
+  return [
+  ['dynamic_feed','Actividad',`
+    <div class="post"><div class="meta"><span class="pill r">Caso</span>${h} · publicado por un miembro</div><h4>${e.case}</h4><p>Caso compartido por un miembro de la red para que otros lo comenten, lo validen y lo completen.</p>
+      <div class="acts"><button class="act ok" onclick="tg(this,'✓ Validado')"><span class="ms" style="font-size:17px">verified</span>Validar</button><button class="act" onclick="tg(this,'✓ Matiz añadido')"><span class="ms" style="font-size:17px">add_comment</span>Aportar un matiz</button><span class="pill w"><span class="ms" style="font-size:15px">rate_review</span>Pendiente de comité</span></div></div>
+    <div class="post"><div class="meta"><span class="pill">Idea</span>${h}</div><h4>${e.idea}</h4><p>Propuesta abierta a otros miembros para convertirla en proyecto.</p>
+      <div class="acts"><button class="act" onclick="tg(this,'✓ Te has sumado')"><span class="ms" style="font-size:17px">group_add</span>Me sumo</button></div></div>`],
+  ['folder_shared','Proyectos',`
+    <div class="post"><div style="display:flex;gap:10px;align-items:center"><div class="av" style="background:var(--red);color:#fff"><span class="ms">science</span></div><div style="flex:1;min-width:0"><h4 style="margin:0">Proyecto colaborativo de ejemplo</h4><div class="meta">${h} · busca perfiles</div></div><span class="pill r">Abierto</span></div>
+      <p style="margin-top:10px">Un miembro lanza una iniciativa y recluta a otros perfiles de la red: urbanismo, gobernanza del dato y movilidad.</p>
+      <div class="acts"><button class="act ok" onclick="tg(this,'✓ Solicitud enviada')">Unirme al proyecto</button><button class="act">Ver detalles</button></div></div>`],
+  ['library_books','Biblioteca',`
+    <div class="post"><div class="meta"><span class="pill r">Informe</span>${h}</div><h4>Informe de ejemplo del hub</h4><p>Contenido existente de KnowUrbanNet, etiquetado y enlazado.</p><div class="acts"><span class="pill w"><span class="ms" style="font-size:15px">verified</span>Revisado por el comité</span><span class="pill"><span class="ms" style="font-size:15px">thumb_up</span>Útil para la comunidad</span></div></div>
+    <div class="post"><div class="meta"><span class="pill">Curso</span>${h}</div><h4>Curso de ejemplo vinculado a un programa existente</h4></div>`],
+  ['event','Eventos',`
+    <div class="post" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="text-align:center;background:var(--card2);border-radius:10px;padding:8px 14px"><div style="font-size:12px;color:var(--red);font-weight:800">JUN</div><div style="font-size:22px;font-weight:900">2027</div></div><div style="flex:1;min-width:180px"><h4 style="margin:0">Primer KUNtalk · ${h}</h4><div class="meta" style="margin-top:4px">Webinar · beta cerrada con el núcleo</div></div><button class="act ok" onclick="tg(this,'✓ Inscrito')">Inscribirme</button></div>`],
+  ['forum','Debates',`
+    <div class="post"><div class="meta"><span class="pill r">Debate guiado</span>${h}</div><h4>${e.debate}</h4>
+      <div style="display:flex;gap:10px;margin:12px 0"><div class="av">A</div><p style="color:#e5e5e5"><b>Miembro de ejemplo</b><br>Comentario de ejemplo de un experto de la red.</p></div>
+      <div class="acts"><button class="act ok" onclick="tg(this,'✓ Apoyado')"><span class="ms" style="font-size:17px">thumb_up</span>Apoyar argumento</button><button class="act" onclick="tg(this,'✓ Matiz añadido')"><span class="ms" style="font-size:17px">reply</span>Responder</button></div></div>`],
+  ['hub','Mapa de la red',`
+    <div class="post"><h4 style="margin-top:0">Miembros y proyectos conectados</h4><div class="meta" style="margin-bottom:10px">Por rol, región e intereses · ejemplo</div>
+    <svg viewBox="0 0 400 170" style="width:100%;height:auto" role="img" aria-label="Mapa de la red de ejemplo">
+      ${(()=>{const N=[[200,85,16,'#FF3131','Proyecto'],[90,40,11,'#ffffff','Urbanismo'],[310,40,11,'#ffffff','Gobernanza'],[70,130,10,'#a3a3a3','Universidad'],[310,130,10,'#a3a3a3','Ayuntamiento'],[200,18,9,'#ffffff','Embajador']];
+        return N.slice(1).map(n=>`<line x1="200" y1="85" x2="${n[0]}" y2="${n[1]}" stroke="rgba(255,49,49,.45)" stroke-width="1.5"/>`).join('')+N.map(n=>`<circle cx="${n[0]}" cy="${n[1]}" r="${n[2]}" fill="${n[3]}"/><text x="${n[0]+n[2]+5}" y="${n[1]+4}" font-size="12" fill="#e5e5e5" font-family="Inter">${n[4]}</text>`).join('');})()}
+    </svg></div>`],
+  ];
+}
+function tg(b,t){b.innerHTML=t;b.classList.add('ok');}
+const FMT_MOD={0:2,1:3,2:2,3:0,4:4};
+function renderPlatform(){
+  document.getElementById('hubs').innerHTML=HUBS.map((h,i)=>`<button class="chip ${i===hubI?'on':''}" onclick="hubI=${i};renderPlatform()"><span class="ms" style="font-size:17px">${h[0]}</span>${h[1]}</button>`).join('');
+  document.getElementById('fmts').innerHTML=FMTS.map((f,i)=>`<button class="chip ${i===fmtI?'fon':''}" onclick="fmtI=${i};mod=FMT_MOD[${i}];renderPlatform()"><span class="ms" style="font-size:17px">${f[0]}</span>${f[1]}</button>`).join('');
+  const M=MODS();
+  document.getElementById('bnav').innerHTML=M.map((m,i)=>`<button class="${i===mod?'on':''}" onclick="mod=${i};fmtI=-1;renderPlatform()"><span class="ms" style="font-size:19px">${m[0]}</span>${m[1]}</button>`).join('');
+  document.getElementById('bmain').innerHTML=M[mod][2];
+}
+
+/* ---------- data lab (datos simulados) ---------- */
+let seed=17; const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
+const gauss=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+// [nombre, centro, actividad noche, actividad día, percepción inseguridad, caminabilidad, alertas]
+const DIST=[
+  ['Ciutat Vella',[2.1765,41.3810],.95,.9,.78,.92,.70],
+  ['Eixample',[2.1640,41.3900],.70,1.0,.42,.88,.38],
+  ['Sants-Montjuïc',[2.1420,41.3720],.55,.65,.58,.61,.52],
+  ['Les Corts',[2.1270,41.3850],.30,.55,.25,.70,.18],
+  ['Sarrià-Sant Gervasi',[2.1250,41.4010],.25,.45,.18,.58,.12],
+  ['Gràcia',[2.1560,41.4040],.80,.75,.36,.90,.30],
+  ['Horta-Guinardó',[2.1600,41.4230],.30,.45,.40,.48,.33],
+  ['Nou Barris',[2.1770,41.4400],.35,.50,.62,.52,.55],
+  ['Sant Andreu',[2.1900,41.4320],.35,.55,.44,.66,.36],
+  ['Sant Martí',[2.1990,41.4040],.60,.80,.50,.74,.45],
+];
+const LAYERS={
+  incl:{n:'Inclusión',ic:'diversity_3',sub:'Percepción de inseguridad en los trayectos'},
+  sost:{n:'Sostenibilidad',ic:'directions_walk',sub:'Trayectos a pie y en bici'},
+  gov:{n:'Gobernanza',ic:'account_balance',sub:'Alertas e incidencias reportadas'},
+  dig:{n:'Digitalización',ic:'hub',sub:'Uso del trayecto compartido'},
+};
+let layer='incl', hour=22, sel=0, map;
+const night=h=>{const d=Math.min(Math.abs(h-1),24-Math.abs(h-1));return Math.max(0,1-d/7);};
+function weight(d,h,l){
+  const n=night(h), act=d[3]*(1-n)+d[2]*n;
+  if(l==='incl') return act*(.25+.75*n)*d[4];
+  if(l==='sost') return act*d[5]*(1-.35*n);
+  if(l==='gov')  return act*d[6]*(.3+.7*n);
+  return act*(.5+.3*n)*(1.2-.4*d[4]);
+}
+const PTS=[]; DIST.forEach((d,i)=>{for(let k=0;k<160;k++)PTS.push({i,c:[d[1][0]+gauss()*.0085,d[1][1]+gauss()*.0062],j:.5+rnd()});});
+const geojson=()=>({type:'FeatureCollection',features:PTS.map(p=>({type:'Feature',properties:{w:weight(DIST[p.i],hour,layer)*p.j},geometry:{type:'Point',coordinates:p.c}}))});
+
+function initMap(){
+  if(!window.mapboxgl) return;
+  mapboxgl.accessToken='pk.eyJ1IjoicmVkY2FycGV0YXBwIiwiYSI6ImNtbDN5M2p5ejBwN2wzbnF0ZWxkc2JmcTAifQ.3HJu2P8A3mYgO6LdTCgOvw';
+  try{
+    map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[2.165,41.402],zoom:11.6,attributionControl:false,cooperativeGestures:true});
+  }catch(e){return;}
+  map.addControl(new mapboxgl.AttributionControl({compact:true}));
+  map.on('load',()=>{
+    map.addSource('heat',{type:'geojson',data:geojson()});
+    map.addLayer({id:'heat',type:'heatmap',source:'heat',paint:{
+      'heatmap-weight':['get','w'],
+      'heatmap-intensity':['interpolate',['linear'],['zoom'],11,1.1,15,2.2],
+      'heatmap-radius':['interpolate',['linear'],['zoom'],11,16,15,34],
+      'heatmap-opacity':.88,
+      'heatmap-color':['interpolate',['linear'],['heatmap-density'],0,'rgba(0,0,0,0)',.15,'#3a0b0b',.45,'#c81e1e',.75,'#FF3131',1,'#ffffff']
+    }});
+    map.addSource('dist',{type:'geojson',data:{type:'FeatureCollection',features:DIST.map((d,i)=>({type:'Feature',properties:{i,name:d[0]},geometry:{type:'Point',coordinates:d[1]}}))}});
+    map.addLayer({id:'dist-c',type:'circle',source:'dist',paint:{'circle-radius':['case',['==',['get','i'],sel],9,6],'circle-color':'#0a0a0a','circle-stroke-color':'#ffffff','circle-stroke-width':2}});
+    map.addLayer({id:'dist-l',type:'symbol',source:'dist',layout:{'text-field':['get','name'],'text-size':12,'text-offset':[0,1.3],'text-font':['DIN Pro Medium','Arial Unicode MS Regular']},paint:{'text-color':'#ffffff','text-halo-color':'#0a0a0a','text-halo-width':1.4}});
+    map.on('click','dist-c',e=>{sel=e.features[0].properties.i;refresh();});
+    map.on('mouseenter','dist-c',()=>map.getCanvas().style.cursor='pointer');
+    map.on('mouseleave','dist-c',()=>map.getCanvas().style.cursor='');
+  });
+}
+function hourLabel(h){const n=night(h);return `${String(h).padStart(2,'0')}:00 · ${n>.55?'noche':n>.2?'tarde':'día'}`;}
+const pct=v=>Math.round(v*100);
+function insights(){
+  const d=DIST[sel], n=night(hour), w=weight(d,hour,layer), avg=DIST.reduce((s,x)=>s+weight(x,hour,layer),0)/DIST.length;
+  const idx=Math.round(w/avg*100);
+  const rows=[
+    ['Índice frente a la media de la ciudad',`${idx}`,Math.min(1,idx/200)],
+    ['Actividad relativa en esta franja',`${pct(d[3]*(1-n)+d[2]*n)} %`,d[3]*(1-n)+d[2]*n],
+    ['Rutas desviadas por percepción',`${pct(d[4]*n*.42)} %`,d[4]*n*.42],
+  ];
+  document.getElementById('d-name').textContent=d[0];
+  document.getElementById('d-layer').textContent=LAYERS[layer].n;
+  document.getElementById('d-sub').textContent=`${LAYERS[layer].sub} · ${hourLabel(hour)} · simulado`;
+  document.getElementById('d-rows').innerHTML=rows.map(r=>`<div class="row"><div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--mut)">${r[0]}</span><b>${r[1]}</b></div><div class="bar"><i style="width:${Math.round(r[2]*100)}%"></i></div></div>`).join('');
+  const Q={
+    incl:n>.5?`De noche, ${d[0]} muestra ${idx>110?'más':'menos'} sensación de inseguridad que la media. Una pregunta para un primer informe.`:`De día la percepción se reparte de forma más uniforme. Mueve la hora para ver el cambio.`,
+    sost:`Seguridad y movilidad sostenible van de la mano: si una calle no invita a caminar, el trayecto pasa al coche.`,
+    gov:`Las alertas se concentran ${n>.5?'en la franja nocturna':'en horas punta'}. Datos útiles para decidir dónde intervenir.`,
+    dig:`El uso de herramientas digitales no es igual en todos los barrios. Un tema para el hub de Humanismo digital.`,
+  };
+  document.getElementById('d-quote').innerHTML=`<b class="r">Pregunta de partida · </b>${Q[layer]}`;
+}
+function refresh(){
+  document.getElementById('layers').innerHTML=Object.entries(LAYERS).map(([k,v])=>`<button class="chip ${k===layer?'on':''}" onclick="layer='${k}';refresh()"><span class="ms" style="font-size:15px">${v.ic}</span>${v.n}</button>`).join('');
+  insights();
+  document.getElementById('hour-l').textContent=hourLabel(hour);
+  if(map&&map.getSource&&map.getSource('heat')){map.getSource('heat').setData(geojson());map.setPaintProperty('dist-c','circle-radius',['case',['==',['get','i'],sel],9,6]);}
+}
+document.getElementById('hour').addEventListener('input',e=>{hour=+e.target.value;refresh();});
+
+const TOPIC_MAP={incl:'night',sost:'walk',gov:'sos',dig:'gap'};
+const sel1=document.getElementById('r-dist'); sel1.innerHTML=DIST.map((d,i)=>`<option value="${i}">${d[0]}</option>`).join('');
+function toReport(){sel1.value=sel;document.getElementById('r-topic').value=TOPIC_MAP[layer];renderReport();document.getElementById('report-anchor').scrollIntoView({behavior:'smooth',block:'start'});}
+function renderReport(){
+  const i=+sel1.value, d=DIST[i], t=document.getElementById('r-topic').value;
+  const T={
+    night:['Movilidad nocturna y género','Hub Smart cities',[`${pct(d[4]*.42)} %`,'rutas desviadas'],[`${Math.round(6+d[4]*9)}`,'tramos a revisar'],[`23–3 h`,'franja con más actividad'],
+      `De noche, la actividad en ${d[0]} cambia más que en el resto de la ciudad. Parte de los trayectos se desvía de la ruta más corta hacia calles con más luz y más gente.`,
+      `¿Debe la percepción de seguridad ser un criterio más del planeamiento urbano?`],
+    walk:['Caminabilidad y movilidad sostenible','Hub Smart cities',[`${pct(d[5])}`,'índice de caminabilidad'],[`${pct(.12+d[4]*.18)} %`,'evitarían caminar de noche'],[`${pct(d[3])} %`,'actividad diurna relativa'],
+      `Cuando la percepción de seguridad cae, parte de la movilidad a pie pasa al coche. La seguridad también es política climática.`,
+      `¿Cuánta movilidad sostenible perdemos por calles que no invitan a caminar?`],
+    sos:['Incidencias y gobernanza del dato','Hub Gobernanza global',[`${pct(d[6])}`,'índice de alertas'],[`${Math.round(3+d[6]*6)}`,'puntos recurrentes'],[`${pct(.6+d[6]*.3)} %`,'con ubicación precisa'],
+      `Las alertas de ${d[0]} se agrupan en pocos puntos y franjas. Agregadas, ayudan a priorizar iluminación, presencia o mantenimiento.`,
+      `¿Quién debe custodiar los datos de seguridad urbana?`],
+    gap:['Brecha digital','Hub Humanismo digital',[`${pct(.35+(1-d[4])*.3)} %`,'uso del trayecto compartido'],[`${Math.round(3+d[4]*5)}`,'barrios con bajo uso'],[`${pct(.18+d[4]*.15)} %`,'usuarios mayores de 65'],
+      `El uso en ${d[0]} no es homogéneo. Quien tiene menos acceso digital usa menos estas herramientas, justo donde más falta podrían hacer.`,
+      `¿Cómo diseñamos tecnología que no deje fuera a quien más la necesita?`],
+  }[t];
+  const hrs=[...Array(24).keys()], vals=hrs.map(h=>weight(d,h,{night:'incl',walk:'sost',sos:'gov',gap:'dig'}[t])), mx=Math.max(...vals);
+  const bars=hrs.map((h,k)=>{const hh=Math.max(2,vals[k]/mx*70);return `<rect x="${k*12+2}" y="${78-hh}" width="9" height="${hh}" rx="2" fill="${night(h)>.55?'#FF3131':'#d4d4d4'}"></rect>`;}).join('');
+  document.getElementById('report').innerHTML=`
+    <div class="top"><div><div class="tag">Informe KUN · ejemplo · ${T[1]}</div><h3>${T[0]}<br><span style="font-weight:600;color:var(--red2)">${d[0]}, Barcelona</span></h3></div>
+      <div class="by">Urban Knowledge Hub<br>con datos de RedCarpet</div></div>
+    <div class="rk"><div><b>${T[2][0]}</b><span>${T[2][1]}</span></div><div><b>${T[3][0]}</b><span>${T[3][1]}</span></div><div><b>${T[4][0]}</b><span>${T[4][1]}</span></div></div>
+    <div style="font-size:12px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.5px">Actividad por hora · rojo = noche</div>
+    <svg viewBox="0 0 290 92" style="width:100%;height:auto;margin-top:4px" role="img" aria-label="Actividad por hora">${bars}<text x="2" y="90" font-size="7" fill="#555">0 h</text><text x="138" y="90" font-size="7" fill="#555">12 h</text><text x="270" y="90" font-size="7" fill="#555">23 h</text></svg>
+    <p>${T[5]}</p>
+    <p style="background:#f4f4f4;border-left:3px solid var(--red);border-radius:0 8px 8px 0;padding:10px 12px"><b>Pregunta para el debate · </b>${T[6]}</p>
+    <div style="font-size:12px;font-weight:700;color:var(--red2);margin-top:8px">Datos simulados · demo ilustrativa</div>`;
+}
+
+renderPlatform(); refresh(); renderReport(); initMap();
+</script>
+</body>
+</html>

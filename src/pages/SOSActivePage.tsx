@@ -52,6 +52,27 @@ export const SOSActivePage: React.FC = () => {
     const [pinInput, setPinInput] = useState('');
     const [pinError, setPinError] = useState(false);
     const [correctPin, setCorrectPin] = useState('0000');
+    const [show112Dialog, setShow112Dialog] = useState(false);
+
+    // Propuesta de llamada al 112 (se había perdido en un refactor: el timer
+    // solo se limpiaba pero nunca se creaba). A los 10 s se muestra un diálogo
+    // Sí/No en AMBAS plataformas: en iOS, window.open('tel:') NO abría el
+    // marcador de forma fiable en el WKWebView → por eso "no sugería" nada; el
+    // diálogo, cuyo "Sí" hace window.location.href='tel:112', sí lo abre.
+    // Respeta la preferencia autoCall112. El protocolo SOS corre aparte.
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const { value } = await Preferences.get({ key: 'sos_config' });
+                if (value && JSON.parse(value).autoCall112 === false) return;
+            } catch { /* sin config → se propone por defecto */ }
+            if (cancelled) return;
+            const timer = setTimeout(() => { if (!cancelled) setShow112Dialog(true); }, 10000);
+            (window as any)._sos112Timer = timer;
+        })();
+        return () => { cancelled = true; const t = (window as any)._sos112Timer; if (t) clearTimeout(t); };
+    }, []);
 
     useEffect(() => {
         // The selfie is a native overlay above WKWebView; hide it completely
@@ -655,6 +676,34 @@ export const SOSActivePage: React.FC = () => {
                     <div className="mt-16 text-white/20 text-[9px] font-black uppercase tracking-[0.3em] text-center max-w-[240px] leading-relaxed animate-fade-in" style={{ animationDelay: '500ms' }}>
                         ¿Olvidaste tu PIN?<br/>
                         Contacta con tu grupo de confianza
+                    </div>
+                </div>
+            )}
+
+            {/* Diálogo in-app de llamada al 112 (Android). No saca al usuario de la
+                app; el protocolo SOS ya está corriendo, esto solo decide la llamada. */}
+            {show112Dialog && (
+                <div className="fixed inset-0 z-[120] flex items-center justify-center p-6 bg-black/80 backdrop-blur-md animate-fade-in">
+                    <div className="w-full max-w-[340px] bg-[#141414] border border-white/10 rounded-3xl p-7 text-center shadow-2xl">
+                        <div className="size-16 rounded-2xl bg-red-600/20 border border-red-500/30 flex items-center justify-center mx-auto mb-5">
+                            <Phone size={30} className="text-red-500" />
+                        </div>
+                        <h2 className="text-2xl font-black text-white mb-2">¿Quieres llamar al 112?</h2>
+                        <p className="text-white/50 text-sm mb-7">Se abrirá el marcador para llamar a emergencias.</p>
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setShow112Dialog(false)}
+                                className="flex-1 h-14 rounded-2xl bg-white/10 text-white font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
+                            >
+                                No
+                            </button>
+                            <button
+                                onClick={() => { setShow112Dialog(false); window.location.href = 'tel:112'; }}
+                                className="flex-1 h-14 rounded-2xl bg-red-600 text-white font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
+                            >
+                                Sí
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

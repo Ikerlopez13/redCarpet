@@ -5,7 +5,7 @@ import { startForegroundLocationRefresh } from './foregroundLocationRefresh';
 import { Capacitor } from '@capacitor/core';
 import { supabase } from './supabaseClient';
 import { withLocationDisclosure } from './locationDisclosureService';
-import { getLocationLevel } from './locationPermissionService';
+import { getLocationLevel, syncForegroundConsent } from './locationPermissionService';
 import i18n from '../i18n';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
@@ -167,6 +167,9 @@ export async function startNativeTracking(
             if (!state.enabled) {
                 await BG.start();
             }
+            // Publica el nivel de permiso final (always/foreground/denied) en el
+            // perfil para que el círculo distinga "En directo" de "Visto hace…".
+            void syncForegroundConsent();
             // Stationary mode has no distance events. While visible, confirm fresh
             // coordinates through the SAME native uploader, never fake timestamps.
             stopForegroundRefresh = await startForegroundLocationRefresh(async () => {

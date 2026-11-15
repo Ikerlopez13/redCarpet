@@ -20,6 +20,10 @@ interface MapMarkerProps {
 }
 
 export const MapMarker: React.FC<MapMarkerProps> = ({ member, onClick, highlighted = false }) => {
+    // Si la foto falla (p. ej. avatar de Google bloqueado por referrer en WKWebView),
+    // caemos al emoji en vez de dejar un hueco en blanco.
+    const [imgError, setImgError] = React.useState(false);
+    React.useEffect(() => { setImgError(false); }, [member.avatarUrl]);
     return (
         <Marker
             latitude={member.lat}
@@ -31,7 +35,7 @@ export const MapMarker: React.FC<MapMarkerProps> = ({ member, onClick, highlight
                 onClick?.();
             }}
         >
-            <div className={`flex flex-col items-center cursor-pointer group transition-transform duration-300 ${highlighted ? 'scale-[1.18]' : ''}`}>
+            <div className={`flex flex-col items-center cursor-pointer group transition-transform duration-300 ${highlighted ? 'scale-[1.18]' : ''} ${member.isEmergency ? 'animate-sos-float' : ''}`}>
                 <div className="relative">
                     {/* Apple Maps Style Pin Shape */}
                     <div className="relative">
@@ -56,8 +60,15 @@ export const MapMarker: React.FC<MapMarkerProps> = ({ member, onClick, highlight
                         `}>
                             {/* Inner Circle / Image Area */}
                             <div className="size-full rounded-full overflow-hidden flex items-center justify-center p-0.5">
-                                {member.avatarUrl ? (
-                                    <img src={member.avatarUrl} alt={member.name} className="w-full h-full object-cover rounded-full" />
+                                {member.avatarUrl && !imgError ? (
+                                    <img
+                                        src={member.avatarUrl}
+                                        alt={member.name}
+                                        referrerPolicy="no-referrer"
+                                        loading="eager"
+                                        onError={() => setImgError(true)}
+                                        className="w-full h-full object-cover rounded-full"
+                                    />
                                 ) : (
                                     <span className="text-xl">{member.avatar}</span>
                                 )}
@@ -72,9 +83,8 @@ export const MapMarker: React.FC<MapMarkerProps> = ({ member, onClick, highlight
 
                         {/* SOS Indicator */}
                         {member.isEmergency && (
-                            <div className="absolute -top-3 -right-3 bg-primary text-white text-[9px] font-black px-1.5 py-0.5 rounded-lg shadow-lg border-2 border-white flex items-center gap-0.5 animate-bounce">
-                                <span className="material-symbols-outlined text-[10px] fill-current">warning</span>
-                                GO
+                            <div className="absolute -top-4 -right-4 rounded-[0.7rem] rounded-bl-sm border-2 border-white bg-primary px-2 py-1 text-[10px] font-black tracking-wider text-white shadow-lg">
+                                SOS
                             </div>
                         )}
                     </div>

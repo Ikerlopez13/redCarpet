@@ -47,6 +47,9 @@ interface UIMember {
     battery: number | null; // null = sin datos (no mostrar 0% falso)
     lastUpdate: string;
     lastLocationAt?: string;
+    // Nivel de permiso de ubicación del contacto ('always' | 'foreground' | ...).
+    // Solo 'always' garantiza refresco en segundo plano → "En directo" real.
+    locationLevel?: string;
     isEmergency?: boolean;
     emergencyAlertId?: string | null;
     route: { from: string; to: string; eta: string; progress: number } | null;
@@ -58,14 +61,25 @@ export const Home: React.FC = () => {
     const { user, isPremium, refreshProfile } = useAuth();
     const { openSOSModal, openPaywall } = useSOS();
 
-    const [locationClock, setLocationClock] = useState(Date.now());
-    useEffect(() => { const timer = setInterval(() => setLocationClock(Date.now()), 30_000); return () => clearInterval(timer); }, []);
+    // La ubicación es en tiempo real (tracking continuo), pero solo se escribe una
+    // fila nueva cuando el usuario se MUEVE. Si está quieto, el último fix se queda
+    // con una hora antigua y mostrarla ("última ubicación a las 10:00") da
+    // desconfianza y parece que no sea en directo. Por eso no mostramos ninguna
+    // hora: mientras tenga una ubicación válida, es "En directo".
+    // Es "En directo" o NADA. Solo mostramos "En directo" si el contacto
+    // concedió "Siempre" (su ubicación se refresca en segundo plano → es
+    // realmente tiempo real). En cualquier otro caso devolvemos cadena vacía:
+    // nunca un "visto hace…" que rompa la sensación de tiempo real ni dé
+    // información engañosa. Los estados "Pendiente"/"Sin datos" (sin ubicación)
+    // se conservan porque no son horas, solo el estado del contacto.
+    const isLive = (member: Pick<UIMember, 'locationLevel' | 'lastLocationAt'>) =>
+        member.locationLevel === 'always'
+        && !!member.lastLocationAt
+        && Number.isFinite(new Date(member.lastLocationAt).getTime());
+
     const locationAge = (member: UIMember) => {
         if (!member.lastLocationAt) return member.lastUpdate;
-        const at = new Date(member.lastLocationAt);
-        if (!Number.isFinite(at.getTime())) return t('common.no_data');
-        const minutes = Math.max(0, Math.floor((locationClock - at.getTime()) / 60_000));
-        return t('location_freshness.updated', { time: at.toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), minutes });
+        return isLive(member) ? t('location_freshness.live') : '';
     };
 
     // Estados
@@ -228,8 +242,9 @@ export const Home: React.FC = () => {
                     
                     let locations: any[] = [];
                     let profilesMap: Record<string, string> = {};
+                    let levelMap: Record<string, string> = {};
                     if (contactIds.length > 0) {
-                        const profRes = await supabase.from('profiles').select('id, avatar_url').in('id', contactIds);
+                        const profRes = await supabase.from('profiles').select('id, avatar_url, location_level').in('id', contactIds);
                         
                         // Fetch latest location for EACH contact individually to avoid Supabase 1000 row limits cutting off recent data
                         const locPromises = contactIds.map(id => 
@@ -251,11 +266,16 @@ export const Home: React.FC = () => {
                             if (p.avatar_url) acc[p.id] = p.avatar_url;
                             return acc;
                         }, {});
+                        levelMap = profiles.reduce((acc: any, p: any) => {
+                            if (p.location_level) acc[p.id] = p.location_level;
+                            return acc;
+                        }, {});
                     }
 
                     const uiMembers: UIMember[] = contacts.map((c) => {
                         const isPending = c.status === 'pending' || !c.associated_user_id;
                         const loc = isPending ? undefined : locations.find((l: any) => l.user_id === c.associated_user_id);
+                        const level = (!isPending && c.associated_user_id) ? levelMap[c.associated_user_id] : undefined;
                         const recentAlert = !isPending
                             ? alerts.find((a) => a.user_id === c.associated_user_id)
                             : undefined;
@@ -268,12 +288,9 @@ export const Home: React.FC = () => {
                         if (isPending) {
                             timeString = 'Pendiente';
                         } else if (loc?.created_at) {
-                            const date = new Date(loc.created_at);
-                            const now = new Date();
-                            const diff = (now.getTime() - date.getTime()) / 1000 / 60;
-                            if (diff < 1) timeString = t('common.now');
-                            else if (diff < 60) timeString = `${t('common.ago')} ${Math.floor(diff)} min`;
-                            else timeString = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                            // "En directo" solo si concedió "Siempre"; si no, nada
+                            // (nunca un "visto hace…").
+                            timeString = level === 'always' ? t('location_freshness.live') : '';
                         }
 
                         let displayLocation = t('home.no_location');
@@ -302,6 +319,7 @@ export const Home: React.FC = () => {
                             battery: (typeof loc?.battery_level === 'number') ? loc.battery_level : null,
                             lastUpdate: timeString,
                             lastLocationAt: loc?.created_at,
+                            locationLevel: level,
                             isEmergency: hasActiveAlert,
                             emergencyAlertId: recentAlert?.id || null,
                             route: null
@@ -494,7 +512,7 @@ export const Home: React.FC = () => {
                             battery: (typeof newLoc.battery_level === 'number') ? newLoc.battery_level : m.battery,
                             speed: newLoc.speed ? `${Math.round(newLoc.speed)} km/h` : m.speed,
                             status: newLoc.speed > 5 ? 'moving' : 'stationary',
-                            lastUpdate: new Date(newLoc.created_at).toLocaleString(),
+                            lastUpdate: m.locationLevel === 'always' ? t('location_freshness.live') : '',
                             lastLocationAt: newLoc.created_at
                         };
                     }

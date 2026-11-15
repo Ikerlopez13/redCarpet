@@ -2,11 +2,28 @@ import { FirebaseMessaging } from '@capacitor-firebase/messaging';
 import { Capacitor } from '@capacitor/core';
 import { supabase } from './supabaseClient';
 
+let pushListenersUserId: string | null = null;
+
 /**
  * Initialize push notifications
  */
 export async function initPushNotifications(userId: string): Promise<{ success: boolean; error?: string }> {
     try {
+        // Register the tap listener before permission/token/network work. On a
+        // cold launch iOS can deliver the pending action immediately; previously
+        // it arrived while getToken/savePushToken was still running and was lost.
+        if (pushListenersUserId !== userId) {
+            pushListenersUserId = userId;
+            FirebaseMessaging.addListener('notificationReceived', (event) => {
+                console.log('📩 Push received:', event.notification);
+                handleForegroundNotification(event.notification);
+            });
+            FirebaseMessaging.addListener('notificationActionPerformed', (event) => {
+                console.log('👆 Push action:', event.actionId);
+                handleNotificationAction(event);
+            });
+        }
+
         // First check permission status
         const status = await getPushPermissionStatus();
         if (status !== 'granted') {
@@ -32,18 +49,6 @@ export async function initPushNotifications(userId: string): Promise<{ success: 
         FirebaseMessaging.addListener('tokenReceived', async (event) => {
             console.log('📱 New FCM Push token:', event.token);
             await savePushToken(userId, event.token);
-        });
-
-        // Listen for notifications received while app is in foreground
-        FirebaseMessaging.addListener('notificationReceived', (event) => {
-            console.log('📩 Push received:', event.notification);
-            handleForegroundNotification(event.notification);
-        });
-
-        // Listen for notification tap (app opened from notification)
-        FirebaseMessaging.addListener('notificationActionPerformed', (event) => {
-            console.log('👆 Push action:', event.actionId);
-            handleNotificationAction(event);
         });
 
         return { success: true };
@@ -107,10 +112,13 @@ function handleForegroundNotification(notification: any): void {
  */
 function handleNotificationAction(event: any): void {
     const { notification } = event;
-    const data = notification.data;
+    const data = notification?.data || {};
 
     if (data?.type === 'sos') {
-        window.location.href = `/notifications${data?.alertId ? `?alertId=${data.alertId}` : ''}`;
+        const params = new URLSearchParams();
+        if (data.alertId) params.set('alertId', data.alertId);
+        if (data.mediaReady === true || data.mediaReady === 'true') params.set('media', '1');
+        window.location.assign(`/notifications${params.size ? `?${params.toString()}` : ''}`);
     } else if (data?.type === 'friend_request') {
         window.location.href = '/contacts';
     } else if (data?.type === 'danger_zone' || data?.type === 'zone_proximity') {

@@ -17,7 +17,7 @@ function _prune(ts: number[], now: number): number[] {
  * per-minute cap would be exceeded; true otherwise.
  *
  * Limits (per 60s):
- *   directions  → 15   (€0.03/min max, protects against navigation loops)
+ *   directions  → 60   (permite varios cálculos de alternativas; el cupo mensual sigue limitando el gasto)
  *   geocode_v5  → 40
  *   geocode_v6  → 40
  *   searchbox   → 40   (Search Box /forward = 1 request por búsqueda depurada;

@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RedCarpet Mobility Intelligence × RENFE</title>
+<meta name="description" content="Plataforma de Inteligencia de Movilidad para RENFE · Demo." />
+<link rel="icon" href="../logo.png" />
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --primary:#FF3131; --bg:#0a0a0d; --panel:#111116; --card:#16161c; --card2:#1c1c23;
+    --line:rgba(255,255,255,.07); --txt:#f4f4f5; --mut:#9ca3af;
+    --green:#22c55e; --amber:#f59e0b; --red:#ef4444; --blue:#3b82f6; --rail:#6366f1;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:'Inter',Arial,sans-serif;-webkit-font-smoothing:antialiased;font-size:14px}
+  .ms{font-family:'Material Symbols Outlined';line-height:1;vertical-align:middle;-webkit-font-feature-settings:'liga';font-feature-settings:'liga'}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  a{color:inherit;text-decoration:none}
+  .renfe{font-weight:800;color:#fff;letter-spacing:-.5px;font-size:15px}
+  .renfe b{color:var(--primary)}
+
+  /* ===== HEADER ===== */
+  header{position:sticky;top:0;z-index:40;background:rgba(10,10,13,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:12px 22px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:210px}
+  .brand img{width:34px;height:34px;border-radius:9px}
+  .brand .n{font-weight:900;font-size:16px;letter-spacing:-.3px}
+  .brand .s{font-size:10.5px;color:var(--mut);font-weight:500}
+  .htitle{flex:1}
+  .htitle h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.4px}
+  .htitle p{margin:2px 0 0;font-size:12px;color:var(--mut)}
+  .hright{display:flex;align-items:center;gap:16px}
+  .prop{text-align:right;font-size:10px;color:var(--mut)}
+  .prop .lg{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:3px;font-weight:800;font-size:13px}
+  .prop .rf{color:#fff;background:var(--primary);padding:2px 8px;border-radius:5px;font-size:12px;letter-spacing:.3px}
+  .period{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:11.5px}
+  .period .lbl{font-size:9px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+  .period .val{font-weight:600;display:flex;align-items:center;gap:8px;margin-top:1px}
+  .exp{background:linear-gradient(135deg,#ff3131,#c81e1e);color:#fff;border-radius:10px;padding:10px 15px;font-weight:700;font-size:12.5px;display:flex;align-items:center;gap:7px}
+  .demotag{font-size:9px;font-weight:700;color:var(--amber);border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.1);padding:3px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.4px}
+
+  /* ===== LAYOUT ===== */
+  .shell{display:grid;grid-template-columns:210px 1fr}
+  .sidebar{border-right:1px solid var(--line);padding:14px 10px;position:sticky;top:59px;height:calc(100vh - 59px);overflow:auto;display:flex;flex-direction:column;gap:2px}
+  .nav{display:flex;align-items:center;gap:12px;padding:10px 13px;border-radius:11px;font-size:13px;font-weight:600;color:var(--mut)}
+  .nav .ms{font-size:20px}
+  .nav.on{background:rgba(255,49,49,.12);color:#fff}
+  .nav:hover:not(.on){background:rgba(255,255,255,.04)}
+  .main{padding:18px;min-width:0}
+  @media(max-width:980px){ .shell{grid-template-columns:1fr} .sidebar{display:none} .htitle h1{font-size:16px} header{flex-wrap:wrap;gap:10px} .hright{width:100%;justify-content:space-between} }
+
+  /* ===== KPIs ===== */
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:14px}
+  @media(max-width:1200px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:620px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;display:flex;gap:11px;align-items:flex-start}
+  .kpi .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:20px;flex:none}
+  .kpi .v{font-size:23px;font-weight:900;letter-spacing:-1px;line-height:1}
+  .kpi .l{font-size:10.5px;color:var(--mut);margin-top:4px;line-height:1.25}
+  .kpi .d{font-size:10.5px;font-weight:700;margin-top:4px}
+  .up{color:var(--green)} .down{color:var(--red)} .flat{color:var(--mut)}
+
+  /* ===== GRID ROWS ===== */
+  .row-main{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;margin-bottom:14px}
+  .row-cards{display:grid;grid-template-columns:1fr 1.15fr 1fr 1.1fr;gap:14px;margin-bottom:16px}
+  @media(max-width:1200px){.row-main{grid-template-columns:1fr}.row-cards{grid-template-columns:1fr 1fr}}
+  @media(max-width:620px){.row-cards{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px}
+  .card h3{margin:0 0 2px;font-size:14.5px;font-weight:800}
+  .card .sub{font-size:11px;color:var(--mut);margin-bottom:10px}
+  .linklike{color:var(--primary);font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px}
+
+  /* ===== MAP ===== */
+  .mapcard{padding:0;overflow:hidden;position:relative}
+  .map-head{position:absolute;top:0;left:0;right:0;z-index:5;padding:14px 16px;background:linear-gradient(180deg,rgba(10,10,13,.85),transparent)}
+  .map-head h3{font-size:15px}
+  #map{width:100%;height:430px}
+  .searchbox{position:absolute;top:52px;left:16px;z-index:6;background:rgba(18,18,24,.92);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);width:270px}
+  .mlegend{position:absolute;right:14px;bottom:14px;z-index:6;background:rgba(14,14,18,.92);border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:10.5px;display:grid;grid-template-columns:1fr;gap:5px}
+  .mlegend .row{display:flex;align-items:center;gap:7px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+
+  /* ===== R1 STATUS PANEL ===== */
+  .tabs{display:flex;gap:6px;margin:10px 0 12px;flex-wrap:wrap}
+  .tab{font-size:11.5px;font-weight:700;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--mut)}
+  .tab.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .incbox{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:12px;padding:13px;display:flex;gap:11px}
+  .incbox .ic{width:40px;height:40px;border-radius:11px;background:rgba(239,68,68,.16);color:#ffb3ad;display:grid;place-items:center;font-size:22px;flex:none}
+  .okbox{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3)}
+  .okbox .ic{background:rgba(34,197,94,.16);color:#8df0b0}
+  .btn-sm{background:var(--primary);color:#fff;border-radius:8px;padding:7px 11px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{text-align:left;padding:7px 8px;color:var(--mut);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--line)}
+  td{padding:8px;border-bottom:1px solid var(--line)}
+  tr:last-child td{border:none}
+  .rl{font-size:9.5px;font-weight:800;color:#fff;background:var(--primary);padding:2px 6px;border-radius:5px}
+  .rl.b{background:var(--blue)} .rl.g{background:#16a34a} .rl.p{background:#9333ea}
+  .pill{font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .pill.g{background:rgba(34,197,94,.15);color:#8df0b0}
+  .pill.a{background:rgba(245,158,11,.15);color:#ffd79a}
+  .pill.r{background:rgba(239,68,68,.15);color:#ffb3ad}
+  .pill.b{background:rgba(59,130,246,.16);color:#bcd4ff}
+  .pill.gr{background:rgba(161,161,170,.15);color:#d4d4d8}
+  .stphoto{margin-top:12px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(135deg,#1e2430,#121318);padding:12px;display:flex;gap:11px;align-items:center}
+  .stphoto .ph{width:70px;height:54px;border-radius:9px;background:linear-gradient(135deg,#334155,#0f172a);display:grid;place-items:center;color:#93c5fd;font-size:26px;flex:none}
+
+  /* ===== AUDIT LIST ===== */
+  .auditrow{display:flex;align-items:center;gap:11px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+  .auditrow:last-child{border:none}
+  .auditrow .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:16px;flex:none}
+  .auditrow b{font-size:14px;min-width:34px}
+
+  /* ===== BEFORE/AFTER ===== */
+  .baq{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .ba{text-align:center}
+  .ba .pct{font-size:19px;font-weight:900;letter-spacing:-.5px}
+  .ba .cap{font-size:9.5px;color:var(--mut);line-height:1.25;margin:3px 0 8px;height:40px}
+  .bars{display:flex;gap:10px;justify-content:center;align-items:flex-end;height:54px}
+  .bar{width:26px;border-radius:5px 5px 0 0;position:relative}
+  .bar span{position:absolute;top:-15px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700}
+  .bar small{position:absolute;bottom:-15px;left:50%;transform:translateX(-50%);font-size:8.5px;color:var(--mut)}
+
+  /* ===== DONUT center ===== */
+  .donutwrap{display:flex;align-items:center;gap:14px}
+  .donutc{position:relative;width:120px;height:120px;flex:none}
+  .donutc .ctr{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .donutc .ctr b{font-size:22px;font-weight:900}
+  .ulist{font-size:11px;display:flex;flex-direction:column;gap:7px}
+  .ulist .u{display:flex;align-items:center;gap:7px}
+
+  /* ===== PHONES ===== */
+  .phones{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:thin}
+  .phone{flex:none;width:208px;height:430px;background:#000;border-radius:26px;border:1px solid #2a2a30;padding:8px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .screen{width:100%;height:100%;border-radius:20px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column;position:relative}
+  .sbar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px 2px;font-size:9px;color:var(--mut);font-weight:600}
+  .ptop{display:flex;align-items:center;gap:8px;padding:6px 12px 8px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700}
+  .ptop .ms{font-size:16px;color:var(--mut)}
+  .pbody{flex:1;overflow:auto;padding:11px}
+  .pbody::-webkit-scrollbar{display:none}
+  .pmap{height:140px;border-radius:12px;background:linear-gradient(135deg,#16202c,#0c1016);position:relative;overflow:hidden;border:1px solid var(--line)}
+  .pmap .ln{position:absolute;height:3px;background:var(--primary);border-radius:3px;box-shadow:0 0 8px rgba(255,49,49,.6)}
+  .pbtn{background:var(--primary);color:#fff;border-radius:10px;padding:10px;text-align:center;font-weight:700;font-size:12px;width:100%}
+  .pbtn.dark{background:var(--card2);border:1px solid var(--line);color:#fff}
+  .ptab{display:flex;gap:6px;margin-bottom:10px}
+  .ptab b{flex:1;text-align:center;font-size:10px;font-weight:700;padding:7px;border-radius:8px;background:var(--card2);color:var(--mut)}
+  .ptab b.on{background:var(--primary);color:#fff}
+  .ptl{position:relative;padding-left:20px}
+  .ptl:before{content:"";position:absolute;left:5px;top:4px;bottom:4px;width:2px;background:var(--line)}
+  .ptli{position:relative;padding:6px 0;font-size:11px}
+  .ptli .d{position:absolute;left:-19px;top:8px;width:11px;height:11px;border-radius:50%;background:var(--green);border:2px solid var(--panel)}
+  .ptli .t{color:var(--mut);font-size:9px}
+  .ptog{display:flex;justify-content:space-between;align-items:center;padding:7px 0;font-size:11px;border-bottom:1px solid var(--line)}
+  .sw{width:32px;height:18px;border-radius:999px;background:var(--green);position:relative;flex:none}
+  .sw:after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:2px;right:2px}
+  .sw.off{background:#3f3f46}.sw.off:after{right:auto;left:2px}
+  .wabub{background:#005c4b;border-radius:9px;border-top-left-radius:2px;padding:7px 9px;font-size:10px;line-height:1.35;color:#e9fdef;margin-bottom:6px}
+  .wabub .t{font-size:8px;color:#9fe8bd;text-align:right;margin-top:3px}
+  .sosbig{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#ff3131,#b91c1c);display:grid;place-items:center;margin:14px auto;box-shadow:0 0 40px rgba(239,68,68,.5);animation:pz 1.6s infinite}
+  @keyframes pz{0%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}70%{box-shadow:0 0 0 22px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+  .pnav{display:flex;border-top:1px solid var(--line);padding:6px 0}
+  .pnav div{flex:1;text-align:center;font-size:8px;color:var(--mut)}
+  .pnav div.on{color:var(--primary)}
+  .pnav .ms{font-size:17px;display:block}
+  .avs{display:flex;gap:8px;justify-content:center;margin-top:10px}
+  .av{text-align:center;font-size:9px;color:var(--mut)}
+  .av .c{width:34px;height:34px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;margin:0 auto 3px;font-weight:700;color:#fff}
+  .sech{font-size:12px;font-weight:800;margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+  .muted{color:var(--mut);font-size:11px}
+  /* views */
+  .view{display:none}
+  .view.active{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .phead{margin-bottom:16px}
+  .phead h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.3px}
+  .phead p{margin:3px 0 0;font-size:12px;color:var(--mut)}
+  #map2{width:100%;height:540px;border-radius:16px}
+  .ucard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .selbox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:600;color:#fff}
+  .srow{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .srow:last-child{border:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><img src="../logo.png" alt="RedCarpet"/><div><div class="n">RedCarpet</div><div class="s">Mobility Intelligence</div></div></div>
+  <div class="htitle">
+    <h1>Plataforma de Inteligencia de Movilidad para RENFE</h1>
+    <p>Del origen al destino final. Más seguridad, más accesibilidad, mejor experiencia. <span class="demotag" style="margin-left:6px">Datos de demostración</span></p>
+  </div>
+  <div class="hright">
+    <div class="prop">Propuesta tecnológica de<div class="lg"><span class="renfe"><b>Red</b>Carpet</span><span style="color:var(--mut)">×</span><span class="rf">renfe</span></div></div>
+    <div class="period"><div class="lbl">Período</div><div class="val">1 oct 2026 – 15 oct 2026 <span class="ms" style="font-size:15px;color:var(--mut)">expand_more</span></div></div>
+    <button class="exp" onclick="alert('Exportación de informe — demostración.\\nEn producción: PDF/CSV con indicadores y trazabilidad de fuentes.')"><span class="ms" style="font-size:16px">download</span> Exportar informe</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="main">
+    <div id="v-general" class="view active">
+
+    <!-- KPIs -->
+    <div class="kpis">
+      <div class="kpi"><div class="ic" style="background:rgba(34,197,94,.15);color:#8df0b0"><span class="ms">train</span></div><div><div class="v">247</div><div class="l">Viajes monitorizados</div><div class="d up">▲ 18%</div></div></div>
+      <div class="kpi"><div class="ic" style="background:rgba(34,197,94,.15);color:#8df0b0"><span class="ms">check_circle</span></div><div><div class="v">94%</div><div class="l">Viajes completados</div><div class="d up">▲ 12%</div></div></div>
+      <div class="kpi"><div class="ic" style="background:rgba(239,68,68,.15);color:#ffb3ad"><span class="ms">warning</span></div><div><div class="v">6%</div><div class="l">Viajes afectados por incidencias</div><div class="d down">▼ 3%</div></div></div>
+      <div class="kpi"><div class="ic" style="background:rgba(245,158,11,.15);color:#ffd79a"><span class="ms">notifications_active</span></div><div><div class="v">23</div><div class="l">Alertas de seguridad</div><div class="d up">▲ 45%</div></div></div>
+      <div class="kpi"><div class="ic" style="background:rgba(239,68,68,.15);color:#ffb3ad"><span class="ms">sos</span></div><div><div class="v">8</div><div class="l">Activaciones SOS (simuladas)</div><div class="d flat">—</div></div></div>
+      <div class="kpi"><div class="ic" style="background:rgba(59,130,246,.15);color:#bcd4ff"><span class="ms">accessible</span></div><div><div class="v">37</div><div class="l">Usuarios con necesidades de accesibilidad</div><div class="d up">▲ 28%</div></div></div>
+    </div>
+
+    <!-- MAP + R1 STATUS -->
+    <div class="row-main">
+      <div class="card mapcard">
+        <div class="map-head"><h3>Mapa de estaciones y estado en tiempo real</h3></div>
+        <div class="searchbox"><span class="ms" style="font-size:16px">search</span> Buscar estación o ubicación…</div>
+        <div id="map"></div>
+        <div class="mlegend">
+          <div class="row"><span class="dot" style="background:#22c55e"></span> Estación operativa</div>
+          <div class="row"><span class="dot" style="background:#f59e0b"></span> Incidencias</div>
+          <div class="row"><span class="dot" style="background:#ef4444"></span> Cerrada por lluvias</div>
+          <div class="row"><span class="dot" style="background:#a855f7"></span> Obras / servicio alternativo</div>
+          <div class="row"><span class="dot" style="background:#3b82f6"></span> Accesibilidad verificada</div>
+          <div class="row"><span class="dot" style="background:#9ca3af"></span> Accesibilidad limitada</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0">Estado de la línea R1</h3><span class="pill g">Operativa</span><span style="margin-left:auto;font-size:10px;color:var(--mut)">Actualizado 12/10/2026 14:32</span></div>
+        <div class="tabs" id="r1tabs">
+          <button class="tab on">R1</button><button class="tab">Horarios</button><button class="tab">Incidencias (1)</button><button class="tab">Accesibilidad</button><button class="tab">Afluencia</button>
+        </div>
+        <div class="incbox">
+          <div class="ic"><span class="ms">rainy</span></div>
+          <div style="flex:1">
+            <div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:13px;color:#ffc9c9">Incidencia por lluvias (histórica)</b><span style="font-size:10.5px;color:var(--mut)">03/10/2026</span></div>
+            <div style="font-size:11.5px;color:var(--mut);margin-top:4px;line-height:1.45">Suspensión del servicio de Rodalies por condiciones meteorológicas adversas (R1, R2, R3, R4…).</div>
+            <a class="btn-sm" href="https://rodalies.gencat.cat/ca/detalls/article/10_03_Interrompuda" target="_blank" rel="noopener" style="margin-top:9px"><span class="ms" style="font-size:13px">open_in_new</span> Ver comunicado oficial</a>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px"><b style="font-size:12.5px">Próximos trenes — Mataró (R1)</b><span class="linklike">Ver todos ›</span></div>
+        <table><thead><tr><th>Hora</th><th>Destino</th><th>Estado</th><th>Andén</th></tr></thead><tbody>
+          <tr><td>14:38</td><td>Barcelona Sants</td><td style="color:#8df0b0">En hora</td><td>1</td></tr>
+          <tr><td>14:53</td><td>Maçanet-Massanes</td><td style="color:#8df0b0">En hora</td><td>2</td></tr>
+          <tr><td>15:08</td><td>Barcelona Sants</td><td style="color:#ffb3ad">Retraso +5 min</td><td>1</td></tr>
+          <tr><td>15:23</td><td>Calella</td><td style="color:#8df0b0">En hora</td><td>2</td></tr>
+          <tr><td>15:38</td><td>Barcelona Sants</td><td style="color:#8df0b0">En hora</td><td>1</td></tr>
+        </tbody></table>
+        <div class="stphoto">
+          <div class="ph"><span class="ms">train</span></div>
+          <div><div style="font-weight:700;font-size:12.5px">Estación de Mataró</div>
+            <div style="display:flex;gap:10px;margin-top:5px;font-size:10.5px;color:var(--mut)"><span><span class="ms" style="font-size:13px;color:#8df0b0">accessible</span> Accesible</span><span><span class="ms" style="font-size:13px;color:#8df0b0">elevator</span> Ascensores operativos</span></div>
+            <span class="linklike" style="margin-top:6px;display:inline-flex">Ver detalles de accesibilidad ›</span>
+          </div>
+        </div>
+        <div style="margin-top:12px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.06);border-radius:12px;padding:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12.5px">Puntualidad de la línea · datos públicos</b><span class="pill g">Dato real</span></div>
+          <div style="display:flex;gap:18px;margin-top:10px;flex-wrap:wrap">
+            <div><div style="font-size:20px;font-weight:900">44%</div><div style="font-size:9.5px;color:var(--mut)">Puntualidad R1 (27-sep-26)</div></div>
+            <div><div style="font-size:20px;font-weight:900;color:#ffd79a">9,4 min</div><div style="font-size:9.5px;color:var(--mut)">Retraso medio R1</div></div>
+            <div><div style="font-size:20px;font-weight:900;color:#ffb3ad">20,4 min</div><div style="font-size:9.5px;color:var(--mut)">Retraso medio Rodalies (sep-26)</div></div>
+          </div>
+          <div style="font-size:9.5px;color:var(--mut);margin-top:9px;line-height:1.4">Rodalies sep-2026: 49,2% puntualidad · pico feb 26,6 min · agosto (mejor del año) 52,9% y 18,9 min. Fuentes públicas (transportam.cat / prensa).</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 CARDS -->
+    <div class="row-cards">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h3>Auditoría del piloto</h3><span class="linklike">Ver informe completo ›</span></div>
+        <div style="margin-top:10px">
+          <div class="auditrow"><div class="ic" style="background:rgba(59,130,246,.14);color:#bcd4ff"><span class="ms">group</span></div><b>7</b><span>Usuarios de prueba</span></div>
+          <div class="auditrow"><div class="ic" style="background:rgba(99,102,241,.14);color:#c3c5ff"><span class="ms">route</span></div><b>32</b><span>Trayectos realizados</span></div>
+          <div class="auditrow"><div class="ic" style="background:rgba(59,130,246,.14);color:#bcd4ff"><span class="ms">accessible</span></div><b>2</b><span>Casos de accesibilidad</span></div>
+          <div class="auditrow"><div class="ic" style="background:rgba(139,92,246,.14);color:#d6bcfb"><span class="ms">nightlight</span></div><b>1</b><span>Movilidad inclusiva (nocturna)</span></div>
+          <div class="auditrow"><div class="ic" style="background:rgba(245,158,11,.14);color:#ffd79a"><span class="ms">notifications</span></div><b>23</b><span>Alertas generadas</span></div>
+          <div class="auditrow"><div class="ic" style="background:rgba(239,68,68,.14);color:#ffb3ad"><span class="ms">train</span></div><b>3</b><span>Incidencias confirmadas</span></div>
+          <div class="auditrow"><div class="ic" style="background:rgba(34,197,94,.14);color:#8df0b0"><span class="ms">thumb_up</span></div><b>94%</b><span>Valoración positiva</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Resultados del piloto</h3><div class="sub">Comparativa antes / después · datos de demostración</div>
+        <div class="baq">
+          <div class="ba"><div class="pct down">−40%</div><div class="cap">Percepción de inseguridad en trayecto nocturno</div>
+            <div class="bars"><div class="bar" style="height:44px;background:#ef4444"><span>68%</span><small>Antes</small></div><div class="bar" style="height:27px;background:#22c55e"><span>41%</span><small>Después</small></div></div></div>
+          <div class="ba"><div class="pct up">+62%</div><div class="cap">Satisfacción en la planificación del viaje</div>
+            <div class="bars"><div class="bar" style="height:24px;background:#ef4444"><span>38%</span><small>Antes</small></div><div class="bar" style="height:52px;background:#22c55e"><span>86%</span><small>Después</small></div></div></div>
+          <div class="ba"><div class="pct down">−55%</div><div class="cap">Necesidad de avisos manuales a familiares</div>
+            <div class="bars"><div class="bar" style="height:46px;background:#ef4444"><span>72%</span><small>Antes</small></div><div class="bar" style="height:21px;background:#22c55e"><span>32%</span><small>Después</small></div></div></div>
+        </div>
+        <div style="font-size:9.5px;color:#71717a;margin-top:26px">Valores ilustrativos. No son resultados medidos del piloto.</div>
+      </div>
+
+      <div class="card">
+        <h3>Tipos de usuarios del piloto</h3><div class="sub">Distribución de la muestra</div>
+        <div class="donutwrap">
+          <div class="donutc"><canvas id="udonut"></canvas><div class="ctr"><div><b>7</b><div style="font-size:9px;color:var(--mut)">usuarios</div></div></div></div>
+          <div class="ulist">
+            <div class="u"><span class="dot" style="background:#ef4444"></span> 29% Movilidad reducida temporal</div>
+            <div class="u"><span class="dot" style="background:#f59e0b"></span> 29% Movilidad inclusiva (nocturna)</div>
+            <div class="u"><span class="dot" style="background:#8b5cf6"></span> 28% Estudiantes</div>
+            <div class="u"><span class="dot" style="background:#22c55e"></span> 14% Usuarios generales</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h3>Incidencias registradas</h3></div>
+        <div class="tabs" style="margin:8px 0 10px"><button class="tab on" onclick="incTab(0,this)">Oficiales (3)</button><button class="tab" onclick="incTab(1,this)">Reportes ciudadanos (12)</button></div>
+        <div id="inctab"></div>
+        <span class="linklike" style="margin-top:10px;display:inline-flex">Ver todas las incidencias ›</span>
+      </div>
+    </div>
+
+    <!-- PASSENGER APP (phones) -->
+    <div class="sech"><span class="ms" style="color:var(--primary)">smartphone</span> Experiencia del pasajero · app RedCarpet <span class="muted" style="font-weight:500">— del origen al destino final</span></div>
+    <div class="phones" id="phones"></div>
+    </div><!-- /v-general -->
+
+    <div id="v-viajes" class="view"></div>
+    <div id="v-usuarios" class="view"></div>
+    <div id="v-mapa" class="view"></div>
+    <div id="v-incidencias" class="view"></div>
+    <div id="v-accesibilidad" class="view"></div>
+    <div id="v-alertas" class="view"></div>
+    <div id="v-reportes" class="view"></div>
+    <div id="v-analitica" class="view"></div>
+    <div id="v-informes" class="view"></div>
+    <div id="v-config" class="view"></div>
+  </main>
+</div>
+
+<script>
+mapboxgl.accessToken='pk.eyJ1IjoicmVkY2FycGV0YXBwIiwiYSI6ImNtbDN5M2p5ejBwN2wzbnF0ZWxkc2JmcTAifQ.3HJu2P8A3mYgO6LdTCgOvw';
+
+/* ---------- SIDEBAR + VISTAS ---------- */
+const NAV=[['Vista general','dashboard','general'],['Viajes','route','viajes'],['Usuarios','group','usuarios'],['Mapa de estaciones','map','mapa'],['Incidencias RENFE','train','incidencias'],['Accesibilidad','accessible','accesibilidad'],['Alertas y SOS','notifications_active','alertas'],['Reportes ciudadanos','campaign','reportes'],['Analítica','insights','analitica'],['Informes','description','informes'],['Configuración','settings','config']];
+document.getElementById('sidebar').innerHTML=NAV.map((n,i)=>`<div class="nav ${i===0?'on':''}" data-v="${n[2]}" onclick="setView('${n[2]}')"><span class="ms">${n[1]}</span>${n[0]}</div>`).join('');
+const PT={viajes:['Viajes','Trayectos del piloto · del origen al destino final'],usuarios:['Usuarios','Perfiles de la muestra (identificadores anónimos)'],mapa:['Mapa de estaciones','Corredor R1 · estado y accesibilidad por estación'],incidencias:['Incidencias RENFE','Incidencias oficiales verificadas y modificaciones programadas'],accesibilidad:['Accesibilidad','Estado por estación y por etapa del viaje'],alertas:['Alertas y SOS','Alertas de la plataforma y activaciones SOS (simuladas)'],reportes:['Reportes ciudadanos','Información comunicada por usuarios · pendiente de verificación'],analitica:['Analítica','Indicadores agregados del piloto'],informes:['Informes','Auditoría, trazabilidad de fuentes y exportación'],config:['Configuración','Parámetros de la demostración y permisos']};
+let built={};
+function setView(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));
+  document.getElementById('v-'+v).classList.add('active');
+  document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
+  window.scrollTo({top:0,behavior:'instant'});
+  if(!built[v]){ buildView(v); built[v]=true; }
+  if(v==='general'&&map) setTimeout(()=>map.resize(),60);
+  if(v==='mapa') setTimeout(()=>map2&&map2.resize(),80);
+}
+function head(v){return `<div class="phead"><h2>${PT[v][0]}</h2><p>${PT[v][1]} · <span class="demotag">Datos de demostración</span></p></div>`;}
+
+/* ---------- DATOS COMPARTIDOS ---------- */
+const JOURNEYS=[
+  ['VJ-2041','U-001','30/09/2026','Llavaneres → TecnoCampus','Accesible','Completado','g',1,'Real','g'],
+  ['VJ-2042','U-002','02/10/2026','TecnoCampus → Pl. Catalunya','Inteligente','Completado','g',1,'Real','g'],
+  ['VJ-2043','U-004','03/10/2026','Llavaneres → Pl. Catalunya','Inteligente','Afectado','r',2,'Sintético','a'],
+  ['VJ-2044','U-003','05/10/2026','Mataró → TecnoCampus','Más rápida','Completado','g',0,'Sintético','a'],
+  ['VJ-2045','U-005','06/10/2026','Pl. Catalunya → Mataró','Inteligente','Completado','g',0,'Sintético','a'],
+  ['VJ-2046','U-006','07/10/2026','Llavaneres → Mataró','Más rápida','Pendiente verif.','a',0,'Sintético','a'],
+  ['VJ-2047','U-007','07/10/2026','Mataró → Pl. Catalunya','Inteligente','Completado','g',0,'Sintético','a'],
+];
+const USERS=[
+  ['U-001','Movilidad reducida temporal (silla/muletas)','Movilidad reducida',4,'Real','g','accessible','#bcd4ff'],
+  ['U-002','Estudiante · trayecto nocturno','Mov. inclusiva (nocturna)',6,'Real','g','nightlight','#d6bcfb'],
+  ['U-003','Estudiante que quiere llegar a clase','General',5,'Sintético','a','school','#8df0b0'],
+  ['U-004','Commuter diario a Barcelona','General',7,'Sintético','a','commute','#8df0b0'],
+  ['U-005','Vuelta a casa al anochecer','Mov. inclusiva (nocturna)',3,'Sintético','a','nightlight','#d6bcfb'],
+  ['U-006','Reducir tiempo a pie','General',4,'Sintético','a','directions_walk','#8df0b0'],
+  ['U-007','Evitar cambios innecesarios','General',3,'Sintético','a','sync_alt','#8df0b0'],
+];
+const ALERTS=[
+  ['SOS (simulado)','sos','r','Crítica','U-002 · 02-oct 23:10 · demo'],
+  ['Incidencia ferroviaria oficial','rainy','r','Crítica','R1 · 03-oct 20:00 · Rodalies'],
+  ['Problema de accesibilidad','accessible','a','Atención','Mataró · ascensor · pendiente'],
+  ['Riesgo de perder conexión','timer','a','Atención','U-004 · transbordo'],
+  ['Cambio de ruta','alt_route','b','Info','U-004 · alternativa por bus'],
+  ['Llegada a la estación','flag','g','OK','U-002 · Pl. Catalunya'],
+  ['Llegada al destino final','check_circle','g','OK','U-001 · TecnoCampus'],
+];
+const REPORTS=[
+  ['Tren que no circula','Mataró · hace 20 min · 6 reportes agrupados','a','Coincide con fuente oficial'],
+  ['Espera extraordinaria en andén','Llavaneres · hace 35 min','gr','Pendiente de verificación'],
+  ['Dificultad de acceso (ascensor)','Mataró · ayer','b','Reportada por usuario'],
+  ['Incidencia meteorológica en recorrido','Corredor R1 · 03-oct','r','Confirmada por fuente oficial'],
+];
+const EV=[['A','Rutas documentadas · piloto Mataró/TecnoCampus','Registros de app · 30-sep/06-oct','g'],['A','Caso accesibilidad U-001 (categoría + consentimiento)','Evaluación recogida','g'],['B','Suspensión R1 por temporal','Rodalies · 03-oct-2026 20:00','b'],['B','Modificación R1 obras Calella','Rodalies · desde 29-sep-2026','b'],['C','Perfiles de movilidad cotidiana U-003…U-007','Escenario de demostración','a'],['C','Reporte ciudadano de lluvia agrupado','Simulación de incidencia','a']];
+
+/* ---------- CONSTRUCCIÓN DE VISTAS ---------- */
+function buildView(v){
+  const el=document.getElementById('v-'+v);
+  if(v==='viajes'){
+    el.innerHTML=head('viajes')+`
+      <div class="toolbar"><select class="selbox"><option>Estado: todos</option><option>Completado</option><option>Afectado</option></select><select class="selbox"><option>Dato: todos</option><option>Real</option><option>Sintético</option></select><select class="selbox"><option>Modalidad: todas</option><option>Inteligente</option><option>Accesible</option></select></div>
+      <div class="card" style="padding:4px 14px"><table><thead><tr><th>ID</th><th>Usuario</th><th>Fecha</th><th>Origen → Destino</th><th>Modalidad</th><th>Estado</th><th>Alertas</th><th>Dato</th></tr></thead><tbody>`+
+      JOURNEYS.map(j=>`<tr><td><b>${j[0]}</b></td><td>${j[1]}</td><td>${j[2]}</td><td>${j[3]}</td><td><span class="pill b">${j[4]}</span></td><td><span class="pill ${j[6]}">${j[5]}</span></td><td>${j[7]}</td><td><span class="pill ${j[9]}">${j[8]}</span></td></tr>`).join('')+
+      `</tbody></table></div><div class="muted" style="margin-top:10px"><span class="ms" style="font-size:13px">info</span> Cada trayecto enlaza con su mapa, etapas, alertas y fuentes. Los datos sintéticos están identificados.</div>`;
+  }
+  else if(v==='usuarios'){
+    el.innerHTML=head('usuarios')+`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">`+
+      USERS.map(u=>`<div class="ucard"><div style="display:flex;align-items:center;gap:10px"><div style="width:38px;height:38px;border-radius:11px;background:rgba(99,102,241,.14);color:${u[7]};display:grid;place-items:center"><span class="ms">${u[6]}</span></div><div style="flex:1"><div style="font-weight:800;font-size:13px">${u[0]}</div><div style="font-size:10.5px;color:var(--mut)">${u[2]}</div></div><span class="pill ${u[5]}">${u[4]}</span></div><div style="font-size:11.5px;color:var(--mut);margin-top:9px;line-height:1.4">${u[1]}</div><div style="display:flex;gap:6px;margin-top:9px"><span class="pill gr">${u[3]} trayectos</span></div></div>`).join('')+
+      `</div><div class="muted" style="margin-top:12px"><span class="ms" style="font-size:13px">lock</span> Identificadores anónimos. No se muestran nombres ni teléfonos reales ni datos médicos.</div>`;
+  }
+  else if(v==='mapa'){
+    el.innerHTML=head('mapa')+`<div style="display:grid;grid-template-columns:1.6fr 1fr;gap:14px"><div class="card" style="padding:0;overflow:hidden"><div id="map2"></div></div><div class="card"><h3>Estaciones del corredor R1</h3><div style="margin-top:8px" id="stlist"></div></div></div>`;
+    const stxt={op:['Operativa','g'],inc:['Incidencias','a'],closed:['Cerrada','r'],works:['Obras','b'],acc:['Accesible','g'],acclim:['Acces. limitada','gr']};
+    document.getElementById('stlist').innerHTML=STATIONS.map(s=>`<div class="srow"><span class="dot" style="background:${STC[s.st]};width:12px;height:12px"></span><div style="flex:1"><div style="font-weight:600;font-size:12.5px">${s.n}</div></div><span class="pill ${stxt[s.st][1]}">${stxt[s.st][0]}</span></div>`).join('');
+    map2=new mapboxgl.Map({container:'map2',style:'mapbox://styles/mapbox/dark-v11',center:[2.42,41.52],zoom:10.2,attributionControl:false});
+    map2.addControl(new mapboxgl.NavigationControl({showCompass:false}),'top-left');
+    map2.on('load',()=>{
+      map2.addSource('r1',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:STATIONS.map(s=>s.ll)}}});
+      map2.addLayer({id:'r1',type:'line',source:'r1',paint:{'line-color':'#ff3131','line-width':3.5},layout:{'line-cap':'round'}});
+      STATIONS.forEach(s=>{const e=document.createElement('div');e.style.cssText=`width:${s.main?15:11}px;height:${s.main?15:11}px;border-radius:50%;background:${STC[s.st]};border:2px solid #fff`;new mapboxgl.Marker(e).setLngLat(s.ll).setPopup(new mapboxgl.Popup({offset:10,closeButton:false}).setHTML(`<b style="font-family:Inter,Arial;color:#111">${s.n}</b>`)).addTo(map2);});
+      const bb=new mapboxgl.LngLatBounds();STATIONS.forEach(s=>bb.extend(s.ll));map2.fitBounds(bb,{padding:40,duration:0});
+    });
+  }
+  else if(v==='incidencias'){
+    el.innerHTML=head('incidencias')+`
+      <div class="card" style="border-color:rgba(239,68,68,.3)"><div style="display:flex;gap:11px"><div style="width:40px;height:40px;border-radius:11px;background:rgba(239,68,68,.15);color:#ffb3ad;display:grid;place-items:center;font-size:22px;flex:none"><span class="ms">thunderstorm</span></div><div><div style="font-weight:800;font-size:14px">Suspensión de servicio por temporal · Rodalies</div><div style="font-size:12px;color:var(--mut);margin-top:4px;line-height:1.5">R1, R2, R2N, R2S, R3, R4, R7, R8, R11, R13, R14 y R15 suspendidas desde las 20:00 del <b>3-oct-2026</b> hasta las 14:00 del 4-oct.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span class="pill r">Oficial · Rodalies</span><span class="pill gr">Evidencia histórica</span><span class="pill b">R1 afectada</span></div><a class="btn-sm" href="https://rodalies.gencat.cat/ca/detalls/article/10_03_Interrompuda" target="_blank" rel="noopener" style="margin-top:9px"><span class="ms" style="font-size:13px">open_in_new</span> Comunicado oficial</a></div></div></div>
+      <div class="card"><div style="font-weight:800;font-size:14px">Modificación programada · obras Calella</div><div style="font-size:12px;color:var(--mut);margin-top:4px;line-height:1.5">Modificación de la R1 por trabajos en la estación de Calella (desde 29-sep-2026): algunos servicios inician/finalizan en Mataró. No es una suspensión total.</div><div style="display:flex;gap:6px;margin-top:8px"><span class="pill b">Oficial · Rodalies</span><span class="pill a">Obra programada</span></div><a class="btn-sm" href="https://rodalies.gencat.cat/es/detalls/article/09_23_Calella" target="_blank" rel="noopener" style="margin-top:9px"><span class="ms" style="font-size:13px">open_in_new</span> Comunicado oficial</a></div>
+      <div class="card"><div style="font-weight:800;font-size:14px">Retrasos · R3</div><div style="font-size:12px;color:var(--mut);margin-top:4px">12-oct-2026 · incidencia puntual registrada.</div><span class="pill gr" style="margin-top:8px">Verificada</span></div>
+      <div class="muted"><span class="ms" style="font-size:13px">fact_check</span> Cada registro incluye fuente, fecha del evento, fecha de publicación/recepción, estado y nivel de confianza. No se simula una conexión activa a Adif/RENFE.</div>`;
+  }
+  else if(v==='accesibilidad'){
+    const sa=[['Barcelona-Pl. Catalunya','Ascensor y acceso a nivel','ok'],['Mataró','Ascensores operativos (verificado)','ok'],['Sant Andreu de Llavaneres','Rampa/ascensor sin dato verificado','pend'],['Premià de Mar','Acceso estimado a nivel','est'],['Arenys de Mar','Incidencia en ascensor reportada','pend']];
+    const map3={ok:['verified','#8df0b0','Verificada','g'],pend:['pending','#ffd79a','Pendiente','a'],est:['help','#9ca3af','Estimada','gr']};
+    el.innerHTML=head('accesibilidad')+`<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div class="card"><h3>Accesibilidad por estación</h3><div style="margin-top:8px">`+
+      sa.map(s=>{const m=map3[s[2]];return `<div class="srow"><span class="ms" style="color:${m[1]}">${m[0]}</span><div style="flex:1"><div style="font-weight:600;font-size:12.5px">${s[0]}</div><div style="font-size:10.5px;color:var(--mut)">${s[1]}</div></div><span class="pill ${m[3]}">${m[2]}</span></div>`;}).join('')+
+      `</div></div><div class="card"><h3>Caso U-001 · itinerario adaptado</h3><div class="sub">Sant Andreu de Llavaneres → TecnoCampus</div>`+
+      [['Salida origen → estación','ok','Acera continua, pendiente suave'],['Acceso estación Llavaneres','pend','Sin dato verificado de rampa/ascensor'],['Trayecto R1','est','Material con acceso a nivel estimado'],['Estación Mataró','ok','Ascensor verificado'],['Mataró → TecnoCampus','pend','Cruces; aceras por comprobar']].map(a=>{const m=map3[a[1]];return `<div class="srow"><span class="ms" style="color:${m[1]}">${m[0]}</span><div style="flex:1"><div style="font-weight:600;font-size:12px">${a[0]}</div><div style="font-size:10px;color:var(--mut)">${a[2]}</div></div><span class="pill ${m[3]}">${m[2]}</span></div>`;}).join('')+
+      `</div></div><div class="muted" style="margin-top:12px"><span class="ms" style="font-size:13px">accessible</span> No se afirma plena accesibilidad sin datos de ascensores, rampas, pendientes y accesos. Se distingue verificada / pendiente / estimada.</div>`;
+  }
+  else if(v==='alertas'){
+    el.innerHTML=head('alertas')+`<div class="card">`+ALERTS.map(a=>`<div class="srow"><div style="width:34px;height:34px;border-radius:10px;background:rgba(99,102,241,.12);color:#c3c5ff;display:grid;place-items:center;font-size:18px;flex:none"><span class="ms">${a[1]}</span></div><div style="flex:1"><div style="font-weight:700;font-size:13px">${a[0]}</div><div style="font-size:10.5px;color:var(--mut)">${a[4]}</div></div><span class="pill ${a[2]}">${a[3]}</span></div>`).join('')+`</div>
+      <div class="muted"><span class="ms" style="font-size:13px">info</span> Se distingue alerta de usuario, alerta automática e incidencia oficial. Cada alerta tiene ID, tipo, fecha, usuario anonimizado, trayecto, fuente, estado y prioridad.</div>`;
+  }
+  else if(v==='reportes'){
+    el.innerHTML=head('reportes')+`<div class="card">`+REPORTS.map(r=>`<div class="srow"><div style="width:34px;height:34px;border-radius:10px;background:rgba(245,158,11,.14);color:#ffd79a;display:grid;place-items:center;font-size:18px;flex:none"><span class="ms">campaign</span></div><div style="flex:1"><div style="font-weight:700;font-size:13px">${r[0]}</div><div style="font-size:10.5px;color:var(--mut)">${r[1]}</div></div><span class="pill ${r[2]}">${r[3]}</span></div>`).join('')+`</div>
+      <div class="muted"><span class="ms" style="font-size:13px">campaign</span> Reportes de usuarios ≠ incidencia oficial. Escenario sintético identificado: «Simulación de incidencia meteorológica».</div>`;
+  }
+  else if(v==='analitica'){
+    el.innerHTML=head('analitica')+`<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div class="card"><h3>Trayectos por día</h3><canvas id="a1" height="150"></canvas></div><div class="card"><h3>Alertas por categoría</h3><canvas id="a2" height="150"></canvas></div><div class="card"><h3>Rutas por modalidad</h3><canvas id="a3" height="150"></canvas></div><div class="card"><h3>Completados vs. afectados</h3><canvas id="a4" height="150"></canvas></div></div>`;
+    const grid={grid:{color:'rgba(255,255,255,.06)'}};
+    new Chart(a1,{type:'line',data:{labels:['30/9','1/10','2/10','3/10','4/10','5/10','6/10','7/10'],datasets:[{label:'Trayectos',data:[4,5,6,2,3,5,6,7],borderColor:'#ff3131',backgroundColor:'rgba(255,49,49,.12)',fill:true,tension:.4}]},options:{plugins:{legend:{display:false}},scales:{x:grid,y:grid}}});
+    new Chart(a2,{type:'bar',data:{labels:['SOS','Accesib.','Ferrov.','Retraso','Llegada','Meteo'],datasets:[{data:[1,3,2,2,3,1],backgroundColor:'#6366f1',borderRadius:5}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:grid,y:grid}}});
+    new Chart(a3,{type:'bar',data:{labels:['Inteligente','Más rápida','Accesible'],datasets:[{data:[4,2,1],backgroundColor:['#ff3131','#f59e0b','#3b82f6'],borderRadius:5}]},options:{plugins:{legend:{display:false}},scales:{x:grid,y:grid}}});
+    new Chart(a4,{type:'doughnut',data:{labels:['Completados','Afectados','Pend.'],datasets:[{data:[5,1,1],backgroundColor:['#22c55e','#ef4444','#f59e0b'],borderWidth:0}]},options:{cutout:'62%',plugins:{legend:{position:'bottom',labels:{boxWidth:10}}}}});
+  }
+  else if(v==='informes'){
+    el.innerHTML=head('informes')+`
+      <div class="toolbar"><button class="btn-sm" onclick="alert('Exportación PDF — demostración')"><span class="ms" style="font-size:13px">picture_as_pdf</span> Exportar informe (PDF)</button><button class="selbox" onclick="alert('Exportación CSV — demostración')"><span class="ms" style="font-size:13px;vertical-align:-2px">table_view</span> Exportar datos (CSV)</button></div>
+      <div class="card"><h3>Trazabilidad de evidencias</h3><div class="sub">A real · B histórico externo · C sintético</div><div style="margin-top:4px">`+
+      EV.map(e=>`<div class="srow"><span class="pill ${e[3]}">${e[0]}</span><div style="flex:1"><div style="font-weight:600;font-size:12.5px">${e[1]}</div><div style="font-size:10.5px;color:var(--mut)">${e[2]}</div></div></div>`).join('')+`</div></div>
+      <div class="card" style="font-size:12.5px;line-height:1.8">✅ Probado: trayecto completo, dos casos de uso, línea temporal, accesibilidad por etapas.<br>✅ Contrastado: incidencia R1 (03-oct) y obra Calella con fuente oficial.<br>🟡 Pendiente: API oficial RENFE/Adif en vivo; verificación de ascensores por estación.<br>🔵 Futuro: integración real, notificaciones autorizadas, seguimiento GPS en tiempo real.</div>`;
+  }
+  else if(v==='config'){
+    const tog=(t,on)=>`<div class="srow" style="justify-content:space-between"><span style="font-size:12.5px">${t}</span><span class="pill ${on?'g':'gr'}">${on?'Activado':'Desactivado'}</span></div>`;
+    el.innerHTML=head('config')+`<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div class="card"><h3>Entorno</h3><div style="margin-top:6px">${tog('Modo demostración (datos sintéticos)',true)}${tog('Mostrar origen de cada dato',true)}${tog('Conexión en vivo con API RENFE/Adif',false)}${tog('Envío real de notificaciones',false)}</div></div><div class="card"><h3>Privacidad y accesos</h3><div style="margin-top:6px">${tog('Identificadores anónimos',true)}${tog('Consentimiento de compartición',true)}${tog('Acceso al dashboard protegido',true)}${tog('Conservación de datos (política definida)',true)}</div></div></div>
+      <div class="muted" style="margin-top:12px"><span class="ms" style="font-size:13px">shield</span> En la demo no se exponen claves API en el frontend ni se mezclan datos reales con sintéticos sin indicarlo.</div>`;
+  }
+}
+let map2;
+
+/* ---------- MAP (R1 Maresme) ---------- */
+const STATIONS=[
+  {n:'Barcelona-Pl. de Catalunya',ll:[2.1699,41.3870],st:'op'},
+  {n:'Badalona',ll:[2.2470,41.4480],st:'op'},
+  {n:'Montgat',ll:[2.2800,41.4690],st:'acc'},
+  {n:'Premià de Mar',ll:[2.3600,41.4920],st:'op'},
+  {n:'Mataró',ll:[2.4447,41.5407],st:'op',main:true},
+  {n:'Sant Andreu de Llavaneres',ll:[2.4835,41.5513],st:'acclim'},
+  {n:'Caldes d\'Estrac',ll:[2.5300,41.5700],st:'op'},
+  {n:'Arenys de Mar',ll:[2.5480,41.5820],st:'inc'},
+  {n:'Canet de Mar',ll:[2.5810,41.5910],st:'op'},
+  {n:'Calella',ll:[2.6560,41.6140],st:'works'},
+];
+const STC={op:'#22c55e',inc:'#f59e0b',closed:'#ef4444',works:'#a855f7',acc:'#3b82f6',acclim:'#9ca3af'};
+let map;
+function initMap(){
+  map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[2.42,41.52],zoom:10.2,attributionControl:false});
+  map.addControl(new mapboxgl.AttributionControl({compact:true}));
+  map.addControl(new mapboxgl.NavigationControl({showCompass:false}),'top-left');
+  map.on('load',()=>{
+    const coords=STATIONS.map(s=>s.ll);
+    map.addSource('r1',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:coords}}});
+    map.addLayer({id:'r1g',type:'line',source:'r1',paint:{'line-color':'#ff3131','line-width':6,'line-blur':2,'line-opacity':.45},layout:{'line-cap':'round'}});
+    map.addLayer({id:'r1',type:'line',source:'r1',paint:{'line-color':'#ff3131','line-width':3.5},layout:{'line-cap':'round'}});
+    STATIONS.forEach(s=>{
+      const el=document.createElement('div');
+      const big=s.main;
+      el.style.cssText=`width:${big?16:12}px;height:${big?16:12}px;border-radius:50%;background:${STC[s.st]};border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.6);cursor:pointer`;
+      const lines=s.main?'<span class="rl">R1</span> <span class="rl b">R2</span> <span class="rl p">R11</span>':'<span class="rl">R1</span>';
+      const stxt={op:'Servicio operativo con normalidad',inc:'Incidencias activas',closed:'Cerrada por lluvias',works:'Obras / servicio alternativo',acc:'Accesibilidad verificada',acclim:'Accesibilidad limitada'}[s.st];
+      new mapboxgl.Marker(el).setLngLat(s.ll).setPopup(new mapboxgl.Popup({offset:12,closeButton:false}).setHTML(
+        `<div style="font-family:Inter,Arial;color:#111;min-width:150px"><div style="display:flex;align-items:center;gap:6px;font-weight:800">${s.n}</div><div style="margin:5px 0">${lines}</div><div style="font-size:11px;color:#555">✓ ${stxt}</div><div style="font-size:11px;color:#c81e1e;margin-top:6px">Ver horarios · Ver accesibilidad · Cómo llegar</div></div>`)).addTo(map);
+    });
+    const bb=new mapboxgl.LngLatBounds(); coords.forEach(c=>bb.extend(c)); map.fitBounds(bb,{padding:50,duration:0});
+    setTimeout(()=>map.resize(),200);
+  });
+}
+
+/* ---------- DONUT ---------- */
+function initDonut(){
+  Chart.defaults.color='#9ca3af';Chart.defaults.font.family='Inter,Arial';
+  new Chart(document.getElementById('udonut'),{type:'doughnut',data:{labels:['Mov. reducida','Mov. nocturna','Estudiantes','Generales'],datasets:[{data:[29,29,28,14],backgroundColor:['#ef4444','#f59e0b','#8b5cf6','#22c55e'],borderWidth:0}]},options:{cutout:'72%',plugins:{legend:{display:false},tooltip:{enabled:true}}}});
+}
+
+/* ---------- INCIDENCIAS TABS ---------- */
+const INC=[
+  [['03/10/2026','R1 R2 R3 R4…','Cerrada por lluvias','r'],['29/09/2026','R1','Modificación por obras','a'],['12/10/2026','R3','Retrasos','gr']],
+  [['Hoy 14:10','R1 · Mataró','Tren que no circula · 6 reportes','a'],['Hoy 13:40','R1 · Llavaneres','Espera extraordinaria','gr'],['Ayer','R1 · Mataró','Ascensor fuera de servicio','b']],
+];
+function incTab(i,btn){
+  document.querySelectorAll('.row-cards .tab').forEach(t=>t.classList.remove('on')); if(btn)btn.classList.add('on');
+  document.getElementById('inctab').innerHTML=`<table><tbody>`+INC[i].map(r=>`<tr><td style="white-space:nowrap;color:var(--mut)">${r[0]}</td><td><span class="rl">${r[1].split(' ')[0]}</span> <span style="font-size:10.5px;color:var(--mut)">${r[1].replace(r[1].split(' ')[0],'')}</span></td><td style="text-align:right"><span class="pill ${r[3]}">${r[2]}</span></td></tr>`).join('')+`</tbody></table>`;
+}
+
+/* ---------- PHONES (passenger flow) ---------- */
+function sbar(){return `<div class="sbar"><span>9:41</span><span><span class="ms" style="font-size:11px">signal_cellular_alt</span> <span class="ms" style="font-size:11px">wifi</span> <span class="ms" style="font-size:11px">battery_full</span></span></div>`;}
+function ptop(t){return `<div class="ptop"><span class="ms">arrow_back_ios</span><span style="flex:1;text-align:center">${t}</span><span style="width:16px"></span></div>`;}
+const PHONES=[
+  // 1 — origen/destino + mapa
+  `${sbar()}<div class="ptop"><img src="../logo.png" style="width:18px;height:18px;border-radius:5px"><span style="flex:1;text-align:center">RedCarpet</span><span class="ms">tune</span></div>
+   <div class="pbody">
+     <div style="font-size:11px;color:var(--mut)">Origen</div><div style="font-weight:700;font-size:13px;margin-bottom:8px">📍 TecnoCampus</div>
+     <div class="pmap"><div class="ln" style="width:70%;top:40%;left:14%;transform:rotate(-18deg)"></div>
+       <div style="position:absolute;left:12%;top:32%;color:#22c55e"><span class="ms">radio_button_checked</span></div>
+       <div style="position:absolute;right:10%;bottom:20%;color:#ff3131"><span class="ms">place</span></div></div>
+     <div style="font-size:11px;color:var(--mut);margin-top:8px">Destino</div><div style="font-weight:700;font-size:13px">🏁 Barcelona-Pl. de Catalunya</div>
+     <div class="pbtn" style="margin-top:12px">Ver rutas</div>
+   </div>
+   <div class="pnav"><div class="on"><span class="ms">home</span>Inicio</div><div><span class="ms">map</span>Mapa</div><div><span class="ms">sos</span>SOS</div><div><span class="ms">route</span>Viajes</div><div><span class="ms">person</span>Perfil</div></div>`,
+  // 2 — rutas disponibles
+  `${sbar()}${ptop('Rutas disponibles')}
+   <div class="pbody"><div class="ptab"><b class="on">Ruta Inteligente</b><b>Más rápida</b></div>
+     <div style="background:var(--card2);border:1px solid rgba(34,197,94,.3);border-radius:12px;padding:11px">
+       <div style="font-size:11px;color:#8df0b0;font-weight:700">Mejor opción para ti</div>
+       <div style="font-size:10px;color:var(--mut);margin:2px 0 8px">Segura, accesible y conectada</div>
+       <div style="font-size:18px;font-weight:900">1 h 12 min</div>
+       <div style="display:flex;gap:8px;margin-top:8px;font-size:9.5px;color:var(--mut)"><span>🚶 12 min<br>A pie</span><span>🚆 35 min<br>Tren</span><span>🚶 25 min<br>A pie</span></div>
+     </div>
+     <div style="font-size:10px;line-height:1.9;margin-top:10px;color:var(--mut)">⚡ Itinerario con buena iluminación<br>🛡️ Evita zonas de riesgo<br>♿ Accesos accesibles en la estación<br>🚆 Información de tren en tiempo real</div>
+     <div class="pbtn" style="margin-top:12px">Iniciar ruta</div>
+   </div>`,
+  // 3 — seguimiento del viaje
+  `${sbar()}${ptop('Seguimiento del viaje')}
+   <div class="pbody"><div class="ptl">
+     <div class="ptli"><span class="d"></span>Salida de TecnoCampus<div class="t">08:12</div></div>
+     <div class="ptli"><span class="d"></span>Llegada a estación Mataró<div class="t">08:24</div></div>
+     <div class="ptli"><span class="d"></span>Tren R1 (Dirección BCN)<div class="t">08:28</div></div>
+     <div class="ptli"><span class="d"></span>Llegada a Pl. Catalunya<div class="t">09:06</div></div>
+     <div class="ptli"><span class="d" style="background:#6366f1"></span>Ruta a pie hasta destino<div class="t">09:18</div></div>
+     <div class="ptli"><span class="d" style="background:#52525b"></span>Llegada al destino final<div class="t">09:28</div></div>
+   </div>
+   <div style="display:flex;gap:8px;margin-top:10px"><div class="pbtn" style="flex:1">Compartir viaje</div><div class="pbtn dark" style="flex:1">Avisar al llegar</div></div></div>`,
+  // 4 — incidencia en la ruta
+  `${sbar()}${ptop('Incidencia en la ruta')}
+   <div class="pbody">
+     <div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:12px;padding:11px;display:flex;gap:9px">
+       <span class="ms" style="color:#ffb3ad;font-size:22px">rainy</span>
+       <div><div style="font-weight:700;font-size:12px;color:#ffc9c9">Servicio interrumpido por lluvias</div>
+       <div style="font-size:10px;color:var(--mut);margin-top:3px;line-height:1.4">La línea R1 está temporalmente suspendida por condiciones meteorológicas adversas.</div></div>
+     </div>
+     <div class="pbtn dark" style="margin-top:10px;font-size:11px">▾ Ver comunicado oficial</div>
+     <div style="font-size:11px;font-weight:700;margin:12px 0 7px">Rutas alternativas</div>
+     <div style="background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px;margin-bottom:7px">🚌 Autobús alternativo + R2<div style="color:var(--mut);font-size:10px">1 h 35 min</div></div>
+     <div style="background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px">⏳ Esperar reanudación<div style="color:var(--mut);font-size:10px">Próxima actualización: 14:00</div></div>
+   </div>`,
+  // 5 — contacto de confianza
+  `${sbar()}${ptop('Contacto de confianza')}
+   <div class="pbody">
+     <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><div style="width:34px;height:34px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-weight:700">P</div><div style="flex:1"><div style="font-weight:700;font-size:12px">Padre</div></div><span class="pill g">Activo</span></div>
+     <div class="ptog">Compartir mi ubicación<span class="sw"></span></div>
+     <div class="ptog">Avisar al iniciar el viaje<span class="sw"></span></div>
+     <div class="ptog">Avisar al llegar a la estación<span class="sw"></span></div>
+     <div class="ptog">Avisar al llegar al destino<span class="sw"></span></div>
+     <div class="ptog">Avisar en caso de incidencia<span class="sw off"></span></div>
+     <div class="pmap" style="height:90px;margin-top:10px"><div class="ln" style="width:60%;top:50%;left:18%;transform:rotate(-12deg)"></div></div>
+     <div class="pbtn dark" style="margin-top:10px;font-size:11px">Ver cómo lo recibe mi contacto</div>
+   </div>`,
+  // 6 — whatsapp
+  `${sbar()}<div class="ptop"><div style="width:26px;height:26px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:11px">P</div><div style="flex:1"><div style="font-size:12px">Padre</div><div style="font-size:8px;color:var(--mut)">En línea</div></div><span class="ms" style="font-size:14px">call</span><span class="ms" style="font-size:14px">videocam</span></div>
+   <div class="pbody" style="background:#0b141a">
+     <div class="wabub">RedCarpet<br>Roger ha iniciado su viaje hacia Barcelona-Pl. Catalunya. Puedes seguir su trayecto en tiempo real.<div class="t">08:12</div></div>
+     <div class="wabub" style="background:#1f2c33">▶ Ver en RedCarpet</div>
+     <div class="wabub">Roger ha llegado a la estación 📍 Mataró.<div class="t">08:24</div></div>
+     <div class="wabub">Llegada prevista a Pl. Catalunya: 09:06<div class="t">08:28</div></div>
+     <div class="wabub">Roger ha llegado a su destino final. ¡Todo bien!<div class="t">09:28</div></div>
+     <div style="font-size:8.5px;color:#71717a;text-align:center;margin-top:6px">Mensajes simulados · sin envío real</div>
+   </div>`,
+  // 7 — SOS
+  `${sbar()}${ptop('Botón SOS')}
+   <div class="pbody" style="text-align:center">
+     <div class="sosbig"><div style="text-align:center;color:#fff"><div style="font-size:30px;font-weight:900">SOS</div><div style="font-size:8px">Mantén pulsado</div></div></div>
+     <div style="font-size:10.5px;color:var(--mut);margin-top:6px">Se enviará a tus contactos de confianza</div>
+     <div class="avs"><div class="av"><div class="c">P</div>Padre</div><div class="av"><div class="c">M</div>Madre</div><div class="av"><div class="c">A</div>Amigo</div></div>
+     <div class="pbtn dark" style="margin-top:16px">Cancelar</div>
+     <div style="font-size:8.5px;color:#71717a;margin-top:10px">Activación simulada · no contacta con emergencias</div>
+   </div>`,
+];
+document.getElementById('phones').innerHTML=PHONES.map(p=>`<div class="phone"><div class="screen">${p}</div></div>`).join('');
+
+/* ---------- INIT ---------- */
+incTab(0,document.querySelector('.row-cards .tab'));
+initDonut(); initMap();
+</script>
+</body>
+</html>

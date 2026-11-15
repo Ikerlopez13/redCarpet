@@ -196,7 +196,7 @@ export const Security: React.FC = () => {
                             </button>
                         </div>
 
-                        {/* Rutas Seguras GPS */}
+                        {/* Rutas Inteligentes GPS */}
                         <div className="bg-white/5 border border-white/10 rounded-3xl p-5 flex items-center justify-between">
                             <div className="flex items-center gap-4">
                                 <div className="size-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">

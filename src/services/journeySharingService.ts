@@ -1,3 +1,4 @@
+import type { RouteType } from '../config/routeTypes';
 import { supabase } from './supabaseClient';
 
 export interface PublicJourney {
@@ -13,7 +14,7 @@ export interface PublicJourney {
   arrived_at: string | null;
   updated_at: string;
   route_geometry?: [number, number][];
-  route_type?: 'safe' | 'fast';
+  route_type?: RouteType;
 }
 
 export interface ActiveJourneyShare {
@@ -32,7 +33,7 @@ export async function createJourneyShare(input: {
   current: { lat: number; lng: number };
   durationSeconds: number;
   routeGeometry?: [number, number][];
-  routeType: 'safe' | 'fast';
+  routeType: RouteType;
 }): Promise<ActiveJourneyShare> {
   const eta = new Date(Date.now() + Math.max(0, input.durationSeconds) * 1000).toISOString();
   const { data, error } = await (supabase.from('shared_journeys') as any)

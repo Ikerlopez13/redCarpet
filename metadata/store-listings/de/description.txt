@@ -1,0 +1,14 @@
+Unterwegs mit RedCarpet. Deine Wege, Kontakte und verfügbare Vorfallmeldungen in einer App.
+
+Intelligente Routen
+Wähle Sichere Route, um die Sicherheitskriterien von RedCarpet zu priorisieren, oder Schnelle Route, um die Fahrzeit zu priorisieren.
+
+Entdecke während der Navigation Geschäfte entlang der Route und füge einen Zwischenstopp hinzu, ohne dein ursprüngliches Ziel zu verlieren.
+
+Teile deinen Standort mit deinen Kontakten und sieh, wann die letzte Position empfangen wurde. Die Ortung im Hintergrund erfordert deine Zustimmung und entsprechende Berechtigungen; sie hängt vom Gerät, der Verbindung und den Systembeschränkungen ab.
+
+Nutze SOS, um deine Kontakte zu benachrichtigen, wenn du Unterstützung brauchst.
+
+Sieh deinen Beitrag in GreenCarpet mit Punkten und Abzeichen für abgeschlossene Routen und bestätigte Teilnahme.
+
+Daten und Funktionen sind möglicherweise nicht überall verfügbar. RedCarpet garantiert keine sichere Route und ersetzt keine Rettungsdienste.

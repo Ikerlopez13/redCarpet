@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient';
 import type { Location, DangerZone } from './database.types';
-import { Geolocation } from '@capacitor/geolocation';
+import { Geolocation } from './consentedGeolocation';
+import { LocationConsentError } from './locationDisclosureService';
 import { Capacitor } from '@capacitor/core';
 import type { NativeTrackingHandle } from './nativeBackgroundLocation';
 
@@ -39,6 +40,8 @@ export async function updateLocation(
             }
         } catch { /* sin dato de batería → null */ }
     }
+
+    if (battery !== null && (!Number.isFinite(battery) || battery < 0 || battery > 100)) battery = null;
 
     const location: Omit<Location, 'id' | 'created_at'> = {
         user_id: userId,
@@ -122,6 +125,14 @@ export async function startLocationTracking(
     onUpdate?: (position: any) => void,
     intervalMs: number = 30000
 ) {
+    // Publica el nivel de permiso de ubicación en el perfil (always/foreground/
+    // denied) para que el círculo sepa si la ubicación es "En directo" real.
+    // Cubre web y el caso en que el tracking nativo no llegue a arrancar.
+    try {
+        const { syncForegroundConsent } = await import('./locationPermissionService');
+        void syncForegroundConsent();
+    } catch { /* no bloquear el arranque del tracking */ }
+
     // Cargar las zonas una vez para que el mismo watcher que sube la ubicación
     // gestione también geofences. Antes había dos watchers nativos simultáneos,
     // lo que duplicaba escrituras y hacía que uno pudiera cancelar al otro.
@@ -145,17 +156,8 @@ export async function startLocationTracking(
         onUpdate?.(position);
     };
 
-    // Get initial position
-    try {
-        await Geolocation.requestPermissions();
-        const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: true });
-        await processPosition(position);
-    } catch (error) {
-        console.error('Initial location error:', error);
-    }
-
     // iOS y Android nativos: Transistor sube por HTTP NATIVO → sigue reportando con
-    // la app cerrada / el móvil reiniciado. El chequeo de geofences se hace aquí
+    // la app en segundo plano; el reinicio tras cierre depende de iOS. El chequeo de geofences se hace aquí
     // cuando la app está abierta; con la app cerrada, la ubicación se persiste en
     // `locations` (vía Edge Function) y el geofence lo evalúa el backend.
     if (Capacitor.isNativePlatform()) {
@@ -168,11 +170,23 @@ export async function startLocationTracking(
             onUpdate?.(position);
         });
         if (handle) {
-            return { stop: async () => { await handle.stop(); } };
+            return { mode: 'native' as const, stop: async () => { await handle.stop(); } };
         }
         // Si Transistor no arrancó (permiso denegado, etc.), al menos seguimos en
         // primer plano con el watcher estándar de Capacitor.
         console.warn('[Location] Tracking nativo no disponible, usando watchPosition (solo primer plano).');
+    }
+
+    // Get initial position
+    try {
+        await Geolocation.requestPermissions();
+        const position = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 });
+        await processPosition(position);
+    } catch (error) {
+        console.error('Initial location error:', error);
+        // A missing initial GPS fix must not prevent the native service starting.
+        // Consent/permission refusal, however, must never fall through.
+        if (error instanceof LocationConsentError) throw error;
     }
 
     // Web / fallback: watchPosition estándar (solo funciona en primer plano).
@@ -185,6 +199,7 @@ export async function startLocationTracking(
     );
 
     return {
+        mode: 'foreground' as const,
         stop: async () => {
             if (watchId !== null) {
                 await Geolocation.clearWatch({ id: watchId });

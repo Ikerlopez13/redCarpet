@@ -3,10 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { MapPin, BellRing, ChevronRight, User, Calendar, Map, Activity, ShieldAlert } from 'lucide-react';
-import { requestSOSPermissions, requestNotificationPermission } from '../services/sosService';
-import { Geolocation } from '@capacitor/geolocation';
-import { Capacitor, registerPlugin } from '@capacitor/core';
-const BackgroundGeolocation = registerPlugin<any>('BackgroundGeolocation');
+import { requestNotificationPermission } from '../services/sosService';
+import { Geolocation } from '../services/consentedGeolocation';
 import { PrivacyPolicy } from './PrivacyPolicy';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../services/supabaseClient';
@@ -77,23 +75,7 @@ export const Onboarding: React.FC = () => {
         } else if (step === 'permissions') {
             setIsProcessing(true);
             try {
-                // Request All Permissions
-                await new Promise(r => setTimeout(r, 300));
-                await requestSOSPermissions();
-                
-                if (Capacitor.isNativePlatform()) {
-                    // Standard geolocation
-                    await Geolocation.requestPermissions();
-                    
-                    // Request ALWAYS background geolocation handled later by GeofenceService
-                    // Just request standard foreground/background permissions via standard Capacitor API
-                    try {
-                        await Geolocation.requestPermissions();
-                    } catch (err) {
-                        console.warn('[Onboarding] Geo permission prompt failed:', err);
-                    }
-                }
-                
+                await Geolocation.requestPermissions();
                 await requestNotificationPermission();
                 setStep('privacy');
             } catch (err) {

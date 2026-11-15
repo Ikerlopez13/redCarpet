@@ -420,8 +420,7 @@
     "saved_destinations": "Gespeicherte Ziele",
     "safe_route": "Intelligente Route",
     "smart_desc": "Für deine Ruhe analysiert",
-    "balanced_route": "Ausgewogen",
-    "fast_route": "Schneller",
+    "fast_route": "Schnelle Route",
     "caution": "Achtung",
     "start_nav": "Starten Sie die Navigation",
     "remaining": "verbleibend",
@@ -431,14 +430,14 @@
     "transit_desc": "Bushaltestellen mit hohem Verkehrsaufkommen und hoher Beleuchtung",
     "safe_desc": "Gut beleuchtete und belebte Straßen",
     "police_presence": "Häufige Polizeipräsenz",
-    "balanced_desc": "Balance zwischen Sicherheit und Zeit",
     "fast_desc": "Kürzeste geschätzte Zeit",
     "crosses_conflict": "⚠️ Durchquert {{count}} Risikozone(n)",
     "ai_prioritizing": "KI priorisiert Kameras und Unternehmen",
     "calculating_dots": "Berechnen...",
     "enhanced": "Verbessert",
     "gate_safe_nav": "Navigation mit sicheren Routen",
-    "gate_unlimited": "Unbegrenzte Routen"
+    "gate_unlimited": "Unbegrenzte Routen",
+    "feature_title": "Intelligente Routen"
   },
   "eula": {
     "title": "Rechtlicher Hinweis",
@@ -514,7 +513,7 @@
     "clean_energy_title": "14.8 MWh"
   },
   "navigation": {
-    "loading": "Bereiten Sie Ihre sichere Route vor...",
+    "loading": "Bereiten Sie Ihre intelligente Route vor...",
     "arrival": "Ankunft bei {{time}}",
     "finish": "Fertig",
     "continue_straight": "Gehen Sie geradeaus",
@@ -877,7 +876,7 @@
     "active_config": "Aktive Einstellungen",
     "danger_zones": "Gefahrenzonen",
     "realtime_alerts": "Echtzeit-Warnungen",
-    "safe_routes": "Sichere Routen",
+    "safe_routes": "Intelligente Routen",
     "nav_ai": "Navigations-KI",
     "contacts": "Kontakte",
     "manage_circle": "Kreis verwalten",
@@ -895,7 +894,7 @@
     "price": "Preis",
     "most_popular": "Am beliebtesten",
     "coverage_spain": "Abdeckung in ganz Spanien",
-    "f_routes_unlimited": "Unbegrenzte sichere Routen",
+    "f_routes_unlimited": "Unbegrenzte intelligente Routen",
     "f_priority": "Volle Priorität bei Routen und Sicherheit",
     "f_sos": "Erweitertes SOS",
     "f_smart_alerts": "Intelligente Warnungen",
@@ -1067,5 +1066,67 @@
     "sub_terms_annual": "Premium Jährlich: verlängert sich jährlich",
     "sub_terms_72h": "72h-Pass: Einmalkauf (keine Verlängerung)",
     "sub_terms_manage": "Die Verlängerung wird in den Kontoeinstellungen verwaltet. Jederzeit vor der Verlängerung kündbar."
+  },
+  "location_disclosure": {
+    "foreground_title": "Dein Standort in RedCarpet",
+    "background_title": "Standort bei geschlossener App",
+    "foreground_body": "RedCarpet greift auf deinen genauen Standort zu, um dich auf der Karte anzuzeigen, Routen zu berechnen und deinen Standort an SOS-Meldungen anzuhängen. Die App erfasst deinen Standort und sendet ihn an ihre Server, um ihn mit deinem Vertrauenskreis und den für Meldungen und geteilte Wege gewählten Kontakten zu teilen.",
+    "background_body": "RedCarpet erfasst deinen genauen Standort und sendet ihn an seine Server, um deine Position im Vertrauenskreis, in SOS-Meldungen und auf geteilten Wegen zu aktualisieren, auch wenn die App geschlossen ist oder nicht verwendet wird.",
+    "foreground_control": "Du kannst ohne Zustimmung fortfahren. Funktionen, die deinen Standort benötigen, sind dann nicht verfügbar. Du kannst die Berechtigung in den Geräteeinstellungen widerrufen.",
+    "background_control": "Die Standortverfolgung im Hintergrund läuft weiter, solange du angemeldet bist und die Standortberechtigung aktiviert ist, auch ohne aktiven Weg. Du kannst sie durch Abmelden von RedCarpet oder Widerrufen der Standortberechtigung in den Einstellungen beenden. Wenn du ablehnst, aktivieren wir diese Verfolgung nicht.",
+    "accept": "Akzeptieren und fortfahren",
+    "decline": "Jetzt nicht"
+  },
+  "route_stops": {
+    "add": "Zwischenstopp hinzufügen",
+    "recalculating": "Wird neu berechnet…",
+    "google": "Auf Google ansehen",
+    "error": "Der Zwischenstopp konnte nicht hinzugefügt werden. Die bisherige Route bleibt bestehen."
+  },
+  "progress": {
+    "title": "Mein Beitrag zur Gemeinschaft",
+    "points": "Punkte",
+    "routes": "Abgeschlossene Routen",
+    "activity": "{{reports}} bestätigte Meldungen · {{contributions}} Beiträge",
+    "threshold": "{{count}} Routen",
+    "next": "{{current}} / {{target}} Routen bis {{badge}}",
+    "loading": "Fortschritt wird geladen…",
+    "unavailable": "Fortschritt konnte nicht geladen werden. Bitte später erneut versuchen.",
+    "completed": "Route abgeschlossen!",
+    "unlocked": "Neues Abzeichen",
+    "continue": "Weiter",
+    "finish_error": "Die Ankunft konnte nicht bestätigt werden. Erforderlich sind ein aktueller Standort am Ziel und eine Route von mindestens 100 m und 30 Sekunden. Bitte erneut versuchen.",
+    "retry": "Erneut versuchen",
+    "close": "Schließen",
+    "badges": {
+      "welcome": "Willkommen",
+      "first_steps": "Erste Schritte",
+      "explorer": "Entdecker",
+      "contributor": "Mitwirkender",
+      "reference": "Vorbild",
+      "advanced": "Fortgeschritten",
+      "superior": "Höchste Stufe"
+    },
+    "environment": "Erfasste geschätzte Wirkung",
+    "estimate": "Richtwert: 0,12 kg CO₂ pro km zu Fuß oder mit dem Rad gegenüber derselben Autofahrt. Einschließlich erfasstem Verlauf. Dies sind keine CO₂-Zertifikate."
+  },
+  "location_freshness": {
+    "updated": "Letzter Standort: {{time}} · vor {{minutes}} Min.",
+    "live": "Live",
+    "last_seen": "Zuletzt gesehen {{time}}"
+  },
+  "tracking": {
+    "title": "Standort im Hintergrund",
+    "ready": "Dienst aktiv · Berechtigung Immer",
+    "limited": "Eingeschränkte Ortung",
+    "checking": "Wird geprüft…",
+    "unavailable": "Dienst konnte nicht geprüft werden",
+    "permission": "Standortberechtigung",
+    "always": "Immer",
+    "not_always": "Immer nicht aktiviert",
+    "instructions": "Unter iPhone-Einstellungen → RedCarpet → Standort Immer wählen und Genauer Standort aktivieren. Die Ortungsdienste des Systems müssen aktiviert bleiben.",
+    "pending": "{{count}} ausstehende Positionen",
+    "upload": "Letzte bestätigte Übertragung: {{time}}",
+    "upload_error": "Die letzte Übertragung ist fehlgeschlagen. Sie wird nach Wiederherstellung der Verbindung erneut versucht."
   }
 }

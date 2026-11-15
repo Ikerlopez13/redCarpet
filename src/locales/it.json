@@ -420,8 +420,7 @@
     "saved_destinations": "Destinazioni salvate",
     "safe_route": "Percorso Intelligente",
     "smart_desc": "Analizzato per la tua tranquillità",
-    "balanced_route": "Equilibrato",
-    "fast_route": "Più veloce",
+    "fast_route": "Percorso Rapido",
     "caution": "Attenzione",
     "start_nav": "Avvia la navigazione",
     "remaining": "rimanente",
@@ -431,14 +430,14 @@
     "transit_desc": "Fermate dell'autobus con traffico intenso e illuminazione",
     "safe_desc": "Strade ben illuminate e trafficate",
     "police_presence": "Presenza frequente della polizia",
-    "balanced_desc": "Equilibrio tra sicurezza e tempo",
     "fast_desc": "Minor tempo stimato",
     "crosses_conflict": "⚠️ Attraversa {{count}} zona/e a rischio",
     "ai_prioritizing": "AI Dare priorità alle fotocamere e alle aziende",
     "calculating_dots": "Calcolo...",
     "enhanced": "Migliorato",
-    "gate_safe_nav": "Navigazione con Percorsi Sicuri",
-    "gate_unlimited": "Percorsi illimitati"
+    "gate_safe_nav": "Navigazione con Percorsi Intelligenti",
+    "gate_unlimited": "Percorsi illimitati",
+    "feature_title": "Percorsi Intelligenti"
   },
   "eula": {
     "title": "Avviso legale",
@@ -514,7 +513,7 @@
     "clean_energy_title": "14.8 MWh"
   },
   "navigation": {
-    "loading": "Preparare il percorso sicuro...",
+    "loading": "Preparare il percorso intelligente...",
     "arrival": "Arrivo al {{time}}",
     "finish": "Finisci",
     "continue_straight": "Vai dritto",
@@ -877,7 +876,7 @@
     "active_config": "Impostazioni attive",
     "danger_zones": "Zone di pericolo",
     "realtime_alerts": "Avvisi in tempo reale",
-    "safe_routes": "Percorsi sicuri",
+    "safe_routes": "Percorsi Intelligenti",
     "nav_ai": "IA di navigazione",
     "contacts": "Contatti",
     "manage_circle": "Gestisci cerchia",
@@ -895,7 +894,7 @@
     "price": "Prezzo",
     "most_popular": "Più popolare",
     "coverage_spain": "Copertura in tutta la Spagna",
-    "f_routes_unlimited": "Percorsi sicuri illimitati",
+    "f_routes_unlimited": "Percorsi Intelligenti illimitati",
     "f_priority": "Priorità totale su percorsi e sicurezza",
     "f_sos": "SOS avanzato",
     "f_smart_alerts": "Avvisi intelligenti",
@@ -1067,5 +1066,67 @@
     "sub_terms_annual": "Premium Annuale: si rinnova ogni anno",
     "sub_terms_72h": "Pass 72h: acquisto singolo (non si rinnova)",
     "sub_terms_manage": "Il rinnovo si gestisce nelle Impostazioni account. Annulla quando vuoi prima del rinnovo."
+  },
+  "location_disclosure": {
+    "foreground_title": "La tua posizione in RedCarpet",
+    "background_title": "Posizione con l’app chiusa",
+    "foreground_body": "RedCarpet accede alla tua posizione precisa per mostrarti sulla mappa, calcolare percorsi e allegare la tua posizione agli avvisi SOS. Raccoglie e invia la posizione ai propri server per condividerla con la tua cerchia di fiducia e i contatti scelti per avvisi e percorsi condivisi.",
+    "background_body": "RedCarpet raccoglie la tua posizione precisa e la invia ai propri server per aggiornare la posizione nella tua cerchia di fiducia, negli avvisi SOS e nei percorsi condivisi, anche quando l’app è chiusa o non è in uso.",
+    "foreground_control": "Puoi continuare senza accettare. Le funzioni che richiedono la posizione non saranno disponibili. Puoi revocare il permesso nelle Impostazioni del dispositivo.",
+    "background_control": "Il monitoraggio in background continua finché resti connesso e il permesso di posizione è attivo, anche senza un percorso attivo. Puoi interromperlo uscendo da RedCarpet o revocando il permesso nelle Impostazioni. Se rifiuti, questo monitoraggio non verrà attivato.",
+    "accept": "Accetta e continua",
+    "decline": "Non ora"
+  },
+  "route_stops": {
+    "add": "Aggiungi tappa",
+    "recalculating": "Ricalcolo…",
+    "google": "Vedi su Google",
+    "error": "Impossibile aggiungere la tappa. Il percorso precedente è mantenuto."
+  },
+  "progress": {
+    "title": "Il mio contributo alla comunità",
+    "points": "punti",
+    "routes": "Percorsi completati",
+    "activity": "{{reports}} segnalazioni verificate · {{contributions}} contributi",
+    "threshold": "{{count}} percorsi",
+    "next": "{{current}} / {{target}} percorsi per {{badge}}",
+    "loading": "Caricamento progressi…",
+    "unavailable": "Impossibile caricare i progressi. Riprova più tardi.",
+    "completed": "Percorso completato!",
+    "unlocked": "Nuovo badge",
+    "continue": "Continua",
+    "finish_error": "Impossibile confermare l’arrivo. Servono una posizione recente a destinazione e un percorso di almeno 100 m e 30 secondi. Puoi riprovare.",
+    "retry": "Riprova",
+    "close": "Chiudi",
+    "badges": {
+      "welcome": "Benvenuto",
+      "first_steps": "Primi passi",
+      "explorer": "Esploratore",
+      "contributor": "Collaboratore",
+      "reference": "Punto di riferimento",
+      "advanced": "Livello avanzato",
+      "superior": "Livello superiore"
+    },
+    "environment": "Impatto stimato registrato",
+    "estimate": "Stima indicativa: 0,12 kg di CO₂ per km a piedi o in bici rispetto a un percorso equivalente in auto. Include lo storico registrato. Non sono crediti di carbonio."
+  },
+  "location_freshness": {
+    "updated": "Ultima posizione: {{time}} · {{minutes}} min fa",
+    "live": "In diretta",
+    "last_seen": "Visto {{time}}"
+  },
+  "tracking": {
+    "title": "Posizione in background",
+    "ready": "Servizio attivo · permesso Sempre",
+    "limited": "Monitoraggio limitato",
+    "checking": "Verifica…",
+    "unavailable": "Impossibile verificare il servizio",
+    "permission": "Permesso di posizione",
+    "always": "Sempre",
+    "not_always": "Sempre non attivo",
+    "instructions": "In Impostazioni iPhone → RedCarpet → Posizione, seleziona Sempre e attiva Posizione esatta. Mantieni attiva la localizzazione del sistema.",
+    "pending": "{{count}} posizioni in attesa",
+    "upload": "Ultimo invio confermato: {{time}}",
+    "upload_error": "L’ultimo invio non è riuscito. Verrà ritentato al ripristino della connessione."
   }
 }

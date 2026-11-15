@@ -418,7 +418,7 @@
     "driving": "Driving",
     "family_journeys": "Family Journeys",
     "saved_destinations": "Saved Destinations",
-    "safe_route": "Safe Route",
+    "safe_route": "Smart Route",
     "smart_desc": "Analyzed for your peace of mind",
     "fast_route": "Fast Route",
     "caution": "Caution",
@@ -513,7 +513,7 @@
     "clean_energy_desc": "Equivalent clean energy"
   },
   "navigation": {
-    "loading": "Preparing your safe route...",
+    "loading": "Preparing your smart route...",
     "arrival": "Arrival at {{time}}",
     "finish": "Finish",
     "continue_straight": "Continue straight",
@@ -1111,7 +1111,9 @@
     "estimate": "Indicative estimate: 0.12 kg CO₂ per km on foot or by bike compared with an equivalent car trip. Includes recorded history. These are not carbon credits."
   },
   "location_freshness": {
-    "updated": "Last known location: {{time}} · {{minutes}} min ago"
+    "updated": "Last known location: {{time}} · {{minutes}} min ago",
+    "live": "Live",
+    "last_seen": "Seen {{time}}"
   },
   "tracking": {
     "title": "Background location",

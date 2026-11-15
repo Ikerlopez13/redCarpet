@@ -68,6 +68,16 @@ export async function recordLocationConsent(level: LocationLevel): Promise<void>
     } catch {
         /* no bloquear el flujo por el registro de consentimiento */
     }
+    // Publicar el nivel ACTUAL en el perfil para que el círculo sepa si la
+    // ubicación es realmente "en directo": solo 'always' se refresca en segundo
+    // plano. Así no mostramos "En directo" de alguien con "Mientras se usa".
+    try {
+        const { data } = await supabase.auth.getUser();
+        const uid = data.user?.id;
+        if (uid) await supabase.from('profiles').update({ location_level: level }).eq('id', uid);
+    } catch {
+        /* el perfil se actualizará en el próximo sync */
+    }
 }
 
 /**
@@ -85,5 +95,5 @@ export async function syncForegroundConsent(): Promise<'always' | 'foreground' |
 
 /** Marca explícitamente que el usuario confirmó "Siempre" (registro de consentimiento). */
 export async function recordAlwaysConsent(): Promise<void> {
-    await recordLocationConsent('always');
+    await syncForegroundConsent();
 }

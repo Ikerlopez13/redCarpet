@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RedCarpet × MANUSA — Accesos inteligentes y comunicación de llegadas</title>
+<meta name="description" content="Demo · Comparte llegadas, avisa a tus contactos y abre puertas MANUSA autorizadas." />
+<link rel="icon" href="../logo.png" />
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --primary:#FF3131; --bg:#0a0b0d; --panel:#111318; --card:#15171d; --card2:#1c1f27;
+    --line:rgba(255,255,255,.08); --txt:#f4f4f5; --mut:#9aa3ad;
+    --manusa:#19b36b; --manusa2:#0ea5a5; --amber:#f59e0b; --red:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:'Inter',Arial,sans-serif;-webkit-font-smoothing:antialiased;font-size:14px}
+  .ms{font-family:'Material Symbols Outlined';line-height:1;vertical-align:middle;-webkit-font-feature-settings:'liga';font-feature-settings:'liga'}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 60px}
+
+  header{position:sticky;top:0;z-index:40;background:rgba(10,11,13,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:13px 20px;margin:0 -20px 0}
+  header img{width:32px;height:32px;border-radius:8px}
+  header .ttl{font-weight:900;font-size:15px;letter-spacing:-.2px}
+  header .sub{font-size:10.5px;color:var(--mut)}
+  .brandx{margin-left:auto;display:flex;align-items:center;gap:9px;font-weight:800;font-size:13px}
+  .mlogo{color:#fff;background:var(--manusa);padding:3px 9px;border-radius:6px;letter-spacing:1px;font-size:12px}
+  .demo{font-size:9.5px;font-weight:700;color:var(--amber);border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.1);padding:4px 9px;border-radius:999px;text-transform:uppercase;letter-spacing:.4px;margin-left:12px}
+
+  .hero{padding:30px 0 16px}
+  .hero h1{margin:0;font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1.1}
+  .hero h1 .g{background:linear-gradient(90deg,var(--manusa),var(--manusa2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .hero p{margin:10px 0 0;font-size:14px;color:var(--mut);max-width:680px;line-height:1.55}
+
+  .eyebrow{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--manusa);margin:34px 0 10px;display:flex;align-items:center;gap:8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+
+  /* map */
+  .mapcard{padding:0;overflow:hidden;position:relative}
+  #map{width:100%;height:440px}
+  .mhead{position:absolute;top:0;left:0;right:0;z-index:5;padding:14px 16px;background:linear-gradient(180deg,rgba(10,11,13,.85),transparent);display:flex;align-items:center;gap:10px}
+  .mhead b{font-size:14px}
+  .play{margin-left:auto;background:var(--manusa);color:#042;border-radius:10px;padding:8px 14px;font-weight:800;font-size:12.5px;display:flex;align-items:center;gap:6px}
+  .mlegend{position:absolute;right:14px;bottom:14px;z-index:5;background:rgba(14,15,19,.92);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:10.5px;display:flex;flex-direction:column;gap:5px}
+  .mlegend .row{display:flex;align-items:center;gap:7px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+
+  /* timeline / estado */
+  .tl{position:relative;padding-left:26px}
+  .tl:before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--line)}
+  .leg{position:relative;padding:11px 0;border-bottom:1px solid var(--line)}
+  .leg:last-child{border:none}
+  .leg .mk{position:absolute;left:-26px;top:13px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:2px solid var(--panel);background:#2a2d35;color:var(--mut);transition:.3s}
+  .leg.done .mk{background:rgba(25,179,107,.2);color:#6ee7b7;border-color:rgba(25,179,107,.5)}
+  .leg.active .mk{background:var(--manusa);color:#042}
+  .leg .nm{font-weight:700;font-size:13px}
+  .leg .me{font-size:11px;color:var(--mut);margin-top:2px}
+  .leg.done .me, .leg.active .me{color:#86efac}
+
+  .pill{font-size:10px;font-weight:700;padding:3px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+  .pill.g{background:rgba(25,179,107,.16);color:#8df0b0}
+  .pill.a{background:rgba(245,158,11,.15);color:#ffd79a}
+  .pill.b{background:rgba(59,130,246,.16);color:#bcd4ff}
+  .pill.gr{background:rgba(161,161,170,.15);color:#d4d4d8}
+
+  /* contacts + wa */
+  .contact{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .contact:last-child{border:none}
+  .contact .av{width:36px;height:36px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-weight:700;color:#fff;flex:none}
+  .wabub{background:#0b141a;border:1px solid rgba(25,179,107,.18);border-radius:12px;border-top-left-radius:3px;padding:10px 12px;font-size:12.5px;line-height:1.45;margin-bottom:8px;color:#e9fdef}
+  .wabub .t{font-size:9px;color:#9fe8bd;text-align:right;margin-top:3px}
+
+  /* DOOR */
+  .doorwrap{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.doorwrap{grid-template-columns:1fr}}
+  .doorstage{background:linear-gradient(180deg,#0f1722,#0a0d12);border:1px solid var(--line);border-radius:16px;padding:20px;text-align:center}
+  .door{position:relative;width:200px;height:230px;margin:6px auto 14px;border:3px solid #2b3340;border-radius:10px 10px 0 0;background:#0c1016;overflow:hidden}
+  .door .frame{position:absolute;inset:0;border:6px solid #1a2029;border-radius:8px 8px 0 0}
+  .door .panel{position:absolute;top:6px;bottom:6px;width:46%;background:linear-gradient(180deg,rgba(25,179,107,.12),rgba(14,165,165,.06));border:1px solid rgba(25,179,107,.35);transition:transform 1.1s cubic-bezier(.65,0,.35,1)}
+  .door .panel.l{left:6px;border-radius:4px}
+  .door .panel.r{right:6px;border-radius:4px}
+  .door.open .panel.l{transform:translateX(-96%)}
+  .door.open .panel.r{transform:translateX(96%)}
+  .door .person{position:absolute;bottom:10px;left:50%;transform:translateX(-50%) translateY(40px);font-size:40px;opacity:0;transition:.9s .5s}
+  .door.open .person{transform:translateX(-50%) translateY(0);opacity:1}
+  .door .sensor{position:absolute;top:-3px;left:50%;transform:translateX(-50%);width:60px;height:7px;border-radius:4px;background:#2b3340;transition:.3s}
+  .door.open .sensor{background:var(--manusa);box-shadow:0 0 14px var(--manusa)}
+  .doorstate{font-size:12.5px;font-weight:700}
+  .doorbtn{margin-top:14px;background:var(--manusa);color:#042;border-radius:11px;padding:11px 16px;font-weight:800;font-size:13px;display:inline-flex;align-items:center;gap:7px}
+  .doorbtn.sec{background:var(--card2);border:1px solid var(--line);color:#fff}
+
+  /* phones */
+  .phones{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 10px;scrollbar-width:thin}
+  .phone{flex:none;width:210px;height:430px;background:#000;border-radius:26px;border:1px solid #2a2a30;padding:8px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .screen{width:100%;height:100%;border-radius:20px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column}
+  .sb{display:flex;justify-content:space-between;padding:6px 12px 2px;font-size:9px;color:var(--mut);font-weight:600}
+  .pt{display:flex;align-items:center;gap:8px;padding:6px 12px 8px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700}
+  .pt .ms{font-size:15px;color:var(--mut)}
+  .pb{flex:1;overflow:auto;padding:11px}.pb::-webkit-scrollbar{display:none}
+  .pmap{height:130px;border-radius:12px;background:linear-gradient(135deg,#0f1b16,#0b0f0d);position:relative;overflow:hidden;border:1px solid var(--line)}
+  .pmap .ln{position:absolute;height:3px;background:var(--manusa);border-radius:3px;box-shadow:0 0 8px rgba(25,179,107,.6)}
+  .pbtn{background:var(--manusa);color:#042;border-radius:10px;padding:10px;text-align:center;font-weight:800;font-size:12px}
+  .pbtn.dark{background:var(--card2);border:1px solid var(--line);color:#fff}
+  .ptog{display:flex;justify-content:space-between;align-items:center;padding:7px 0;font-size:11px;border-bottom:1px solid var(--line)}
+  .sw{width:32px;height:18px;border-radius:999px;background:var(--manusa);position:relative;flex:none}
+  .sw:after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:2px;right:2px}
+  .nfc{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(25,179,107,.25),transparent 70%);display:grid;place-items:center;margin:14px auto;border:2px solid rgba(25,179,107,.4);animation:pz 1.6s infinite}
+  @keyframes pz{0%{box-shadow:0 0 0 0 rgba(25,179,107,.4)}70%{box-shadow:0 0 0 20px rgba(25,179,107,0)}100%{box-shadow:0 0 0 0 rgba(25,179,107,0)}}
+
+  /* roadmap */
+  .road{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  @media(max-width:900px){.road{grid-template-columns:1fr}}
+  .rcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .rcard h3{margin:0 0 4px;font-size:14px;font-weight:800;display:flex;align-items:center;gap:8px}
+  .rcard ul{margin:8px 0 0;padding-left:0;list-style:none;font-size:12px;color:var(--mut);line-height:1.9}
+  .rcard li{display:flex;gap:7px;align-items:flex-start}
+  .road .exists{border-color:rgba(25,179,107,.3)}
+  .road .integ{border-color:rgba(59,130,246,.3)}
+  .road .rm{border-color:rgba(245,158,11,.3)}
+  .note{font-size:10.5px;color:#71717a;margin-top:10px;display:flex;align-items:center;gap:6px}
+  .timeline90{display:flex;gap:0;margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .ph90{flex:1;padding:12px;border-right:1px solid var(--line);font-size:11px}
+  .ph90:last-child{border:none}
+  .ph90 b{font-size:12px;display:block;margin-bottom:3px}
+  .ph90 .d{font-size:9.5px;color:var(--manusa);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+</style>
+</head>
+<body>
+<header>
+  <img src="../logo.png" alt="RedCarpet"/>
+  <div><div class="ttl">RedCarpet</div><div class="sub">Accesos inteligentes y comunicación de llegadas</div></div>
+  <div class="brandx"><span style="font-weight:900"><span style="color:var(--primary)">Red</span>Carpet</span><span style="color:var(--mut)">×</span><span class="mlogo">MANUSA</span><span class="demo">Demo</span></div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>Comparte tu llegada. <span class="g">Y que la puerta te espere.</span></h1>
+    <p>RedCarpet acompaña a la persona desde su origen hasta su destino: ubicación compartida con sus contactos de confianza, confirmación de llegada y aviso a la familia. Con la integración de <b>MANUSA</b>, los sistemas de acceso pueden <b>confirmar la llegada</b> y <b>abrir la puerta</b> automáticamente. <span style="color:var(--mut)">Propuesta tecnológica — esta demo ilustra el producto; algunas integraciones son capacidades a desarrollar.</span></p>
+  </div>
+
+  <div class="grid2">
+    <div class="card mapcard">
+      <div class="mhead"><b>Trayecto en vivo → Hospital</b><button class="play" id="play" onclick="playArrival()"><span class="ms" style="font-size:16px">play_arrow</span> Reproducir llegada</button></div>
+      <div id="map"></div>
+      <div class="mlegend">
+        <div class="row"><span class="dot" style="background:#19b36b"></span> Persona (en camino)</div>
+        <div class="row"><span class="dot" style="background:#FF3131"></span> Destino · Hospital</div>
+        <div class="row"><span class="dot" style="background:#3b82f6"></span> Contactos siguiendo</div>
+        <div class="row"><span class="dot" style="background:#0ea5a5"></span> Puerta MANUSA</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:14px">Estado del viaje</b><span class="pill a" id="trip-badge">En camino</span></div>
+        <div class="tl" id="timeline"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:13.5px">Contactos de confianza</b><span class="pill g" style="margin-left:auto">Siguiendo</span></div>
+        <div class="contact"><div class="av">M</div><div style="flex:1"><div style="font-weight:700;font-size:12.5px">Madre</div><div style="font-size:10.5px;color:var(--mut)">Ubicación en vivo · avisos de llegada</div></div></div>
+        <div class="contact"><div class="av">H</div><div style="flex:1"><div style="font-weight:700;font-size:12.5px">Hermano</div><div style="font-size:10.5px;color:var(--mut)">Aviso de llegada al destino</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aviso a la familia -->
+  <div class="eyebrow"><span class="ms" style="font-size:15px">chat</span> Aviso a la familia (al llegar)</div>
+  <div class="grid2">
+    <div class="card">
+      <div style="font-size:12px;font-weight:700;color:#8df0b0;margin-bottom:10px"><span class="ms" style="font-size:15px;vertical-align:-3px">verified</span> Canal a la persona de confianza (simulado)</div>
+      <div id="wa-msgs"><div style="font-size:11px;color:var(--mut)">Pulsa <b>“Reproducir llegada”</b> para ver los avisos.</div></div>
+    </div>
+    <div class="card">
+      <b style="font-size:13.5px">Confirmación de llegada</b>
+      <p style="font-size:12px;color:var(--mut);margin:8px 0 0;line-height:1.55">La llegada se confirma por <b>geolocalización</b> (geocerca del destino) y, con la integración MANUSA, puede <b>reforzarse con la señal de la puerta de acceso</b> — un doble check: el sistema de accesos corrobora que la persona ha entrado al edificio.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><span class="pill g">Geocerca RedCarpet ✓</span><span class="pill b" id="door-confirm">Señal puerta MANUSA · por integrar</span></div>
+    </div>
+  </div>
+
+  <!-- PUERTA MANUSA -->
+  <div class="eyebrow"><span class="ms" style="font-size:15px">sensor_door</span> Integración con puerta automática MANUSA</div>
+  <div class="doorwrap">
+    <div class="doorstage">
+      <div style="font-size:12px;color:var(--mut);margin-bottom:6px">Apertura por llegada autorizada</div>
+      <div class="door" id="door1">
+        <div class="sensor"></div><div class="frame"></div>
+        <div class="panel l"></div><div class="panel r"></div>
+        <div class="person">🧍</div>
+      </div>
+      <div class="doorstate" id="door1-state">Puerta cerrada · esperando llegada</div>
+      <div style="margin-top:4px"><button class="doorbtn" onclick="openDoor(1,'Llegada confirmada')"><span class="ms" style="font-size:17px">login</span> Simular llegada</button></div>
+    </div>
+    <div class="doorstage">
+      <div style="font-size:12px;color:var(--mut);margin-bottom:6px">Apertura autorizada por móvil <span class="pill a" style="margin-left:4px">Ampliación</span></div>
+      <div class="door" id="door2">
+        <div class="sensor"></div><div class="frame"></div>
+        <div class="panel l"></div><div class="panel r"></div>
+        <div class="person">🧍</div>
+      </div>
+      <div class="doorstate" id="door2-state">Acerca el móvil a la puerta</div>
+      <div style="margin-top:4px"><button class="doorbtn sec" onclick="openDoor(2,'Acceso por móvil autorizado')"><span class="ms" style="font-size:17px">smartphone</span> Abrir con el móvil</button></div>
+    </div>
+  </div>
+  <div class="note"><span class="ms" style="font-size:13px">info</span> La apertura inteligente de puertas se presenta como <b>ampliación</b> de la propuesta principal (compartir llegadas), no como único objetivo. Apertura por móvil mediante credencial autorizada (BLE/NFC/app), sujeta a la integración de MANUSA.</div>
+
+  <!-- APP MANUSA (phones) -->
+  <div class="eyebrow"><span class="ms" style="font-size:15px">smartphone</span> App personalizada para MANUSA</div>
+  <div class="phones" id="phones"></div>
+
+  <!-- ROADMAP -->
+  <div class="eyebrow"><span class="ms" style="font-size:15px">timeline</span> De la demo a la implantación real</div>
+  <div class="road">
+    <div class="rcard exists"><h3><span class="ms" style="color:#8df0b0">check_circle</span> Qué ya existe en RedCarpet</h3>
+      <ul>
+        <li><span class="ms" style="font-size:16px;color:#8df0b0">done</span> Ubicación compartida en tiempo real</li>
+        <li><span class="ms" style="font-size:16px;color:#8df0b0">done</span> Contactos de confianza y avisos</li>
+        <li><span class="ms" style="font-size:16px;color:#8df0b0">done</span> Confirmación de llegada por geocerca</li>
+        <li><span class="ms" style="font-size:16px;color:#8df0b0">done</span> Notificaciones a la familia</li>
+        <li><span class="ms" style="font-size:16px;color:#8df0b0">done</span> App publicada en iOS y Android</li>
+      </ul>
+    </div>
+    <div class="rcard integ"><h3><span class="ms" style="color:#bcd4ff">build</span> Qué integración desarrollar</h3>
+      <ul>
+        <li><span class="ms" style="font-size:16px;color:#bcd4ff">arrow_forward</span> API/evento con el sistema de accesos MANUSA</li>
+        <li><span class="ms" style="font-size:16px;color:#bcd4ff">arrow_forward</span> Confirmación de llegada reforzada por la puerta</li>
+        <li><span class="ms" style="font-size:16px;color:#bcd4ff">arrow_forward</span> Apertura autorizada por móvil (BLE/NFC)</li>
+        <li><span class="ms" style="font-size:16px;color:#bcd4ff">arrow_forward</span> Credenciales, permisos y auditoría de accesos</li>
+        <li><span class="ms" style="font-size:16px;color:#bcd4ff">arrow_forward</span> App adaptada a la marca MANUSA</li>
+      </ul>
+    </div>
+    <div class="rcard rm"><h3><span class="ms" style="color:#ffd79a">rocket_launch</span> Horizonte ~90 días</h3>
+      <div class="timeline90">
+        <div class="ph90"><div class="d">0–30 d</div><b>Definición</b>Alcance técnico, entornos prioritarios y pruebas de concepto.</div>
+        <div class="ph90"><div class="d">30–70 d</div><b>Integración</b>API de accesos, apertura por móvil y app MANUSA.</div>
+        <div class="ph90"><div class="d">70–90 d</div><b>Piloto</b>Pruebas en una puerta real, validación y publicación.</div>
+      </div>
+      <div class="note"><span class="ms" style="font-size:13px">schedule</span> Estimación inicial, sujeta a definición técnica, pruebas, dependencias y procesos de publicación.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+mapboxgl.accessToken='pk.eyJ1IjoicmVkY2FycGV0YXBwIiwiYSI6ImNtbDN5M2p5ejBwN2wzbnF0ZWxkc2JmcTAifQ.3HJu2P8A3mYgO6LdTCgOvw';
+const ORIGIN=[2.1620,41.3990], HOSP=[2.1744,41.4136];
+let map, geo=[ORIGIN,HOSP], person, marks=[];
+async function initMap(){
+  map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[2.168,41.406],zoom:13.6,attributionControl:false});
+  map.addControl(new mapboxgl.AttributionControl({compact:true}));
+  map.on('load',async()=>{
+    try{ const r=await fetch(`https://api.mapbox.com/directions/v5/mapbox/walking/${ORIGIN.join(',')};${HOSP.join(',')}?geometries=geojson&overview=full&access_token=${mapboxgl.accessToken}`); const j=await r.json(); if(j.routes&&j.routes[0]) geo=j.routes[0].geometry.coordinates; }catch(e){}
+    map.addSource('route',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:geo}}});
+    map.addLayer({id:'route-cs',type:'line',source:'route',paint:{'line-color':'#000','line-width':8,'line-opacity':.3},layout:{'line-cap':'round'}});
+    map.addLayer({id:'route',type:'line',source:'route',paint:{'line-color':'#19b36b','line-width':5},layout:{'line-cap':'round'}});
+    mk(ORIGIN,'#3b82f6','home','Origen');
+    mk(HOSP,'#FF3131','local_hospital','Destino · Hospital');
+    mk([HOSP[0]-0.0004,HOSP[1]-0.0002],'#0ea5a5','sensor_door','Puerta MANUSA');
+    // persona
+    const el=document.createElement('div'); el.style.cssText='width:22px;height:22px;border-radius:50%;background:#19b36b;border:3px solid #fff;box-shadow:0 0 0 6px rgba(25,179,107,.25),0 2px 8px rgba(0,0,0,.5)';
+    person=new mapboxgl.Marker(el).setLngLat(geo[0]).addTo(map);
+    const bb=new mapboxgl.LngLatBounds(); geo.forEach(c=>bb.extend(c)); map.fitBounds(bb,{padding:70,duration:0});
+    renderTimeline(0);
+  });
+}
+function mk(ll,c,icon,t){const el=document.createElement('div');el.style.cssText=`width:28px;height:28px;border-radius:50%;background:${c};display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)`;el.innerHTML=`<span class="ms" style="font-size:16px;color:#fff">${icon}</span>`;new mapboxgl.Marker(el).setLngLat(ll).setPopup(new mapboxgl.Popup({offset:14,closeButton:false}).setHTML(`<b style="font-family:Inter,Arial;color:#111">${t}</b>`)).addTo(map);marks.push(el);}
+
+const STEPS=[
+  ['En camino','Ubicación compartida con sus contactos','directions_walk'],
+  ['Llegando al destino','A menos de 150 m del hospital','near_me'],
+  ['Llegada confirmada','Geocerca RedCarpet + señal de puerta MANUSA','verified'],
+  ['Familia avisada','Notificación enviada a los contactos','notifications_active'],
+  ['Puerta MANUSA abierta','Acceso autorizado por llegada','sensor_door'],
+];
+function renderTimeline(active){
+  document.getElementById('timeline').innerHTML=STEPS.map((s,i)=>{
+    const cls=i<active?'done':(i===active?'active':'');
+    return `<div class="leg ${cls}"><div class="mk"><span class="ms">${i<active?'check':s[2]}</span></div><div class="nm">${s[0]}</div><div class="me">${s[1]}</div></div>`;
+  }).join('');
+}
+const WA=[
+  ['08:12','Tu contacto ha iniciado un trayecto hacia el Hospital. Puedes seguir su ubicación en tiempo real.'],
+  ['08:34','Está llegando al destino (a 150 m).'],
+  ['08:36','✅ Ha llegado al Hospital. La puerta de acceso ha confirmado la entrada.'],
+];
+let playing=false;
+async function playArrival(){
+  if(playing) return; playing=true;
+  document.getElementById('play').style.opacity=.5;
+  document.getElementById('wa-msgs').innerHTML='';
+  document.getElementById('trip-badge').textContent='En camino'; document.getElementById('trip-badge').className='pill a';
+  // mover persona
+  const N=geo.length, T=4200, t0=performance.now();
+  renderTimeline(0); addWA(0);
+  await new Promise(res=>{
+    function frame(now){
+      let p=Math.min(1,(now-t0)/T); const idx=Math.min(N-1,Math.floor(p*(N-1)));
+      person.setLngLat(geo[idx]);
+      if(p>0.55 && document.querySelector('.leg.active .nm')?.textContent==='En camino'){ renderTimeline(1); addWA(1); }
+      if(p<1) requestAnimationFrame(frame); else res();
+    }
+    requestAnimationFrame(frame);
+  });
+  // llegada
+  renderTimeline(2); document.getElementById('trip-badge').textContent='Llegada confirmada'; document.getElementById('trip-badge').className='pill g';
+  document.getElementById('door-confirm').className='pill g'; document.getElementById('door-confirm').textContent='Señal puerta MANUSA ✓ (simulada)';
+  await wait(500); addWA(2);
+  renderTimeline(3); await wait(600);
+  renderTimeline(4); openDoor(1,'Llegada confirmada');
+  await wait(400); renderTimeline(5);
+  document.getElementById('play').style.opacity=1; playing=false;
+}
+function addWA(i){ const box=document.getElementById('wa-msgs'); box.insertAdjacentHTML('beforeend',`<div class="wabub">${WA[i][1]}<div class="t">${WA[i][0]} · simulado ✓✓</div></div>`); box.scrollTop=box.scrollHeight; }
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function openDoor(n,label){
+  const d=document.getElementById('door'+n); d.classList.add('open');
+  document.getElementById('door'+n+'-state').innerHTML=`<span style="color:#6ee7b7">● ${label} · puerta abierta</span>`;
+  setTimeout(()=>{ d.classList.remove('open'); document.getElementById('door'+n+'-state').textContent = n===1?'Puerta cerrada · esperando llegada':'Acerca el móvil a la puerta'; }, 4200);
+}
+
+/* phones */
+function sb(){return `<div class="sb"><span>9:41</span><span><span class="ms" style="font-size:10px">wifi</span> <span class="ms" style="font-size:10px">battery_full</span></span></div>`;}
+function pt(t){return `<div class="pt"><span class="ms">arrow_back_ios</span><span style="flex:1;text-align:center">${t}</span><span style="width:14px"></span></div>`;}
+const PHONES=[
+  `${sb()}<div class="pt"><img src="../logo.png" style="width:18px;height:18px;border-radius:5px"><span style="flex:1;text-align:center">RedCarpet · MANUSA</span><span class="ms">tune</span></div>
+   <div class="pb"><div style="font-size:11px;color:var(--mut)">Destino</div><div style="font-weight:700;font-size:13px;margin-bottom:8px">🏥 Hospital de Sant Pau</div>
+     <div class="pmap"><div class="ln" style="width:66%;top:42%;left:16%;transform:rotate(-16deg)"></div><div style="position:absolute;left:13%;top:34%;color:#3b82f6"><span class="ms">home</span></div><div style="position:absolute;right:11%;bottom:20%;color:#FF3131"><span class="ms">local_hospital</span></div></div>
+     <div style="font-size:10px;line-height:1.9;margin-top:10px;color:var(--mut)">👪 Compartido con Madre y Hermano<br>📍 Ubicación en vivo<br>🔔 Aviso automático al llegar</div>
+     <div class="pbtn" style="margin-top:12px">Iniciar y compartir</div></div>`,
+  `${sb()}${pt('Compartir trayecto')}
+   <div class="pb"><div style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><div style="width:34px;height:34px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-weight:700">M</div><div style="flex:1"><div style="font-weight:700;font-size:12px">Madre</div></div><span class="pill g">Activo</span></div>
+     <div class="ptog">Ubicación en vivo<span class="sw"></span></div>
+     <div class="ptog">Aviso al iniciar<span class="sw"></span></div>
+     <div class="ptog">Aviso al llegar al destino<span class="sw"></span></div>
+     <div class="ptog">Confirmar con puerta MANUSA<span class="sw"></span></div>
+     <div class="pmap" style="height:90px;margin-top:10px"><div class="ln" style="width:60%;top:50%;left:18%;transform:rotate(-12deg)"></div></div>
+     <div class="pbtn dark" style="margin-top:10px;font-size:11px">Ver cómo lo recibe mi familia</div></div>`,
+  `${sb()}<div class="pt"><div style="width:24px;height:24px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:11px">M</div><div style="flex:1"><div style="font-size:12px">Madre</div><div style="font-size:8px;color:var(--mut)">En línea</div></div><span class="ms" style="font-size:13px">call</span></div>
+   <div class="pb" style="background:#0b141a">
+     <div class="wabub" style="margin-bottom:7px">Tu contacto va hacia el Hospital de Sant Pau. Sigue su ubicación en vivo.<div class="t">08:12</div></div>
+     <div class="wabub" style="margin-bottom:7px;background:#12201a">▶ Ver en RedCarpet</div>
+     <div class="wabub" style="margin-bottom:7px">✅ Ha llegado al Hospital. La puerta confirmó la entrada.<div class="t">08:36</div></div>
+     <div style="font-size:8px;color:#71717a;text-align:center;margin-top:6px">Simulado · sin envío real</div></div>`,
+  `${sb()}${pt('Abrir puerta MANUSA')}
+   <div class="pb" style="text-align:center">
+     <div class="nfc"><span class="ms" style="font-size:40px;color:#6ee7b7">sensor_door</span></div>
+     <div style="font-size:12px;font-weight:700">Puerta principal · Autorizada</div>
+     <div style="font-size:10px;color:var(--mut);margin-top:3px">Acceso por credencial del móvil (BLE/NFC)</div>
+     <div class="pbtn" style="margin-top:14px">Abrir puerta</div>
+     <div style="font-size:8.5px;color:#71717a;margin-top:10px">Ampliación · sujeta a integración MANUSA</div></div>`,
+];
+document.getElementById('phones').innerHTML=PHONES.map(p=>`<div class="phone"><div class="screen">${p}</div></div>`).join('');
+
+initMap();
+</script>
+</body>
+</html>

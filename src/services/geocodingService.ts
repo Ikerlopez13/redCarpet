@@ -72,7 +72,7 @@ async function resolveProximity(
     if (_lastProximity) return _lastProximity;
     // Fallback 2: pedir la posición actual (con timeout corto para no bloquear la UI)
     try {
-        const { Geolocation } = await import('@capacitor/geolocation');
+        const { Geolocation } = await import('./consentedGeolocation');
         const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 });
         _lastProximity = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         return _lastProximity;

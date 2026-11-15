@@ -5,10 +5,12 @@ import type { FamilyGroup } from '../services/database.types';
 import { checkEmergencyConsent } from '../components/Legal/EmergencyConsentModal';
 import { useAuth } from './AuthContext';
 import { SOSContext, useSOS } from './SOSContext.base';
+import { useNavigate } from 'react-router-dom';
 
 export { useSOS };
 
 export function SOSProvider({ children }: { children: ReactNode }) {
+    const navigate = useNavigate();
     const [isSOSModalOpen, setIsSOSModalOpen] = useState(false);
     const [initialMode, setInitialMode] = useState<'discrete' | 'visible' | undefined>(undefined);
     const [showConsent, setShowConsent] = useState(false);
@@ -47,11 +49,7 @@ export function SOSProvider({ children }: { children: ReactNode }) {
 
     const openPaywall = async (feature?: string) => {
         console.log(`Redirecting to subscription page for feature: ${feature}`);
-        if (feature?.includes('Modo Discreto')) {
-            window.location.hash = '/subscription';
-        } else {
-            window.location.reload();
-        }
+        navigate('/subscription', { state: { source: 'premium-gate', feature } });
     };
 
     const handleConsentGiven = () => {

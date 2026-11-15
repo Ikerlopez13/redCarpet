@@ -82,7 +82,7 @@ export const BusinessSpotlight: React.FC = () => {
   const locateMe = async () => {
     setLocating(true);
     try {
-      const { Geolocation } = await import('@capacitor/geolocation');
+      const { Geolocation } = await import('../services/consentedGeolocation');
       const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 8000 });
       setLat(pos.coords.latitude);
       setLng(pos.coords.longitude);

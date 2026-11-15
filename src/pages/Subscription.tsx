@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { RevenueCatService } from '../services/revenueCatService';
 import type { PurchasesPackage } from '../services/revenueCatService';
 import { useAuth } from '../contexts/AuthContext';
@@ -35,10 +35,18 @@ import { TrustedContactsService } from '../services/trustedContactsService';
 
 export const Subscription: React.FC = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const { t } = useTranslation();
     const { user, setIsPremium, isPremium } = useAuth();
     const isAndroid = Capacitor.getPlatform() === 'android';
     const isIOS = Capacitor.getPlatform() === 'ios';
+    const fromRouteLimit = location.state?.source === 'route-limit';
+    const closePremium = () => fromRouteLimit ? navigate(-1) : navigate('/');
+    const plansScrollRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (fromRouteLimit) plansScrollRef.current?.scrollTo({ top: 0 });
+    }, [fromRouteLimit]);
 
     // ---- Gestión de suscripción (solo si ya es premium) ----
     const [subInfo, setSubInfo] = useState<{ plan_id: string; expires_at: string | null; granted: boolean } | null>(null);
@@ -438,7 +446,7 @@ export const Subscription: React.FC = () => {
             <div className="relative flex flex-col items-center p-8 pt-16 shrink-0 z-10 text-center">
                 {/* Prominent Dismiss Button "X" */}
                 <button
-                    onClick={() => navigate('/')}
+                    onClick={closePremium}
                     className="absolute right-6 top-16 size-12 flex items-center justify-center text-white/60 hover:text-white bg-white/5 rounded-2xl backdrop-blur-2xl border border-white/10 transition-all active:scale-90 shadow-xl"
                     aria-label={t('sub.close')}
                     id="premium-dismiss-button"
@@ -456,7 +464,37 @@ export const Subscription: React.FC = () => {
                 </p>
             </div>
 
-            <div className="flex-1 overflow-y-auto pb-24 px-6 no-scrollbar z-10 space-y-8 animate-fade-in">
+            <div ref={plansScrollRef} className="flex-1 overflow-y-auto pb-24 px-6 no-scrollbar z-10 space-y-8 animate-fade-in">
+                {fromRouteLimit && (
+                    <section className="relative overflow-hidden rounded-[2rem] border border-primary/35 bg-gradient-to-br from-primary/20 via-zinc-900/95 to-zinc-950 p-5 shadow-2xl shadow-primary/10">
+                        <div className="absolute -right-12 -top-12 size-36 rounded-full bg-primary/20 blur-3xl" />
+                        <div className="relative flex items-start gap-4">
+                            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/15 text-primary">
+                                <Sparkles size={24} />
+                            </div>
+                            <div>
+                                <p className="text-[9px] font-black uppercase tracking-[0.24em] text-primary">
+                                    {t('sub.route_limit_eyebrow')}
+                                </p>
+                                <h2 className="mt-1 text-xl font-black leading-tight text-white">
+                                    {t('sub.route_limit_title')}
+                                </h2>
+                                <p className="mt-2 text-xs font-medium leading-relaxed text-white/65">
+                                    {t('sub.route_limit_desc')}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="relative mt-4 grid grid-cols-2 gap-2">
+                            {[t('sub.f_routes_unlimited'), t('sub.f_shared_routes')].map((benefit) => (
+                                <div key={benefit} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5">
+                                    <CheckCircle2 size={14} className="shrink-0 text-primary" />
+                                    <span className="text-[9px] font-bold uppercase leading-tight tracking-wide text-white/80">{benefit}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
+
                 {error && (
                     <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl animate-shake">
                         <p className="text-red-500 text-[10px] font-black uppercase text-center leading-tight">

@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RedCarpet | Seguridad y Navegación Inteligente</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="RedCarpet es la primera aplicación de movilidad urbana que combina navegación inteligente con un protocolo de seguridad avanzado (SOS) en tiempo real. Evita calles oscuras y camina seguro.">
+    <meta name="keywords" content="seguridad personal, app seguridad, rutas seguras, botón SOS, emergencia, caminar seguro, movilidad urbana, protección personal">
+    <meta name="author" content="VibeCode">
+    <meta name="robots" content="index, follow">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="RedCarpet | Seguridad y Navegación Inteligente">
+    <meta property="og:description" content="Calcula la ruta más segura para volver a casa. Navegación GPS que prioriza calles iluminadas y transitadas con botón SOS en tiempo real.">
+    <meta property="og:image" content="logo.png">
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="RedCarpet | Seguridad y Navegación Inteligente">
+    <meta name="twitter:description" content="Calcula la ruta más segura para volver a casa. Navegación GPS que prioriza calles iluminadas y transitadas con botón SOS en tiempo real.">
+    <meta name="twitter:image" content="logo.png">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "RedCarpet",
+      "operatingSystem": "iOS, Android",
+      "applicationCategory": "NavigationApplication, SecurityApplication",
+      "description": "RedCarpet es tu mapa de seguridad personal. Calcula siempre la ruta más iluminada y transitada para volver a casa con un botón SOS activo en tiempo real.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      }
+    }
+    </script>
+    <style>
+        html, body { background-color: #080808; color: #ffffff; overflow-x: hidden; scroll-behavior: smooth; width: 100%; position: relative; }
+        .glass-nav {
+            background: rgba(10,10,10,0.92);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .glass-card {
+            background: rgba(255,255,255,0.035);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.3s ease;
+        }
+        .glass-card:hover {
+            border-color: rgba(255, 49, 49, 0.3);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 40px rgba(255, 49, 49, 0.1);
+        }
+        .glow-text {
+            text-shadow: 0 0 40px rgba(255, 49, 49, 0.5);
+        }
+        .hero-bg {
+            position: absolute;
+            top: -20%; left: 50%;
+            transform: translateX(-50%);
+            width: 800px; height: 800px;
+            background: radial-gradient(circle, rgba(255,49,49,0.15) 0%, rgba(8,8,8,0) 70%);
+            z-index: -1;
+            pointer-events: none;
+        }
+        #hero {
+            isolation: isolate;
+            overflow: hidden;
+        }
+        #hero::before {
+            content: "";
+            position: absolute;
+            left: -5%;
+            right: -5%;
+            top: 10%;
+            bottom: 0;
+            z-index: -2;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255,49,49,.17) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,49,49,.17) 1px, transparent 1px);
+            background-size: 62px 62px, 62px 62px;
+            background-position: center center;
+            -webkit-mask-image: radial-gradient(ellipse 68% 76% at 50% 54%, #000 8%, rgba(0,0,0,.8) 48%, transparent 88%);
+            mask-image: radial-gradient(ellipse 68% 76% at 50% 54%, #000 8%, rgba(0,0,0,.8) 48%, transparent 88%);
+            opacity: .64;
+        }
+        #hero::after {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            pointer-events: none;
+            width: min(1250px, 118vw);
+            height: 700px;
+            left: 50%;
+            bottom: -285px;
+            transform: translateX(-50%);
+            background: radial-gradient(ellipse, rgba(255,49,49,.34) 0%, rgba(255,49,49,.13) 40%, rgba(255,49,49,.04) 62%, transparent 78%);
+            filter: blur(18px);
+        }
+        #hero-title {
+            width: min(1100px, 94vw);
+            font-size: clamp(3.25rem, 6.2vw, 6.4rem);
+            line-height: .98;
+            letter-spacing: -.055em;
+            text-wrap: balance;
+        }
+        #hero-subtitle {
+            font-size: clamp(1rem, 1.25vw, 1.18rem);
+            line-height: 1.65;
+        }
+        .store-btn {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #ffffff;
+            color: #000000;
+            width: min(100%, 276px) !important;
+            min-width: 0;
+            min-height: 74px;
+            padding: 12px 14px 12px 17px;
+            border-radius: 18px;
+            text-decoration: none;
+            flex: 0 0 auto;
+            border: 1px solid rgba(255,255,255,.18);
+            box-shadow: 0 14px 38px rgba(0,0,0,.28);
+            transition: transform .25s ease, background-color .25s ease, border-color .25s ease, box-shadow .25s ease;
+        }
+        .store-btn:hover {
+            transform: translateY(-3px);
+            background: #f0f0f0;
+            box-shadow: 0 20px 55px rgba(255,255,255,.12);
+        }
+        .store-btn.android {
+            background: rgba(255, 255, 255, 0.05);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .store-btn.android:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+        .store-btn > svg { width: 28px !important; height: 28px !important; flex: 0 0 28px; }
+        .store-btn .text-lg { font-size: 1.02rem; }
+        .municipal-cta {
+            min-height: 56px;
+            padding: 0 22px !important;
+            border-radius: 16px !important;
+            border: 1px solid rgba(255,255,255,.11);
+            box-shadow: 0 14px 42px rgba(255,49,49,.22) !important;
+            transition: transform .25s ease, box-shadow .25s ease, background-color .25s ease;
+        }
+        .municipal-cta:hover { transform: translateY(-2px); box-shadow: 0 18px 50px rgba(255,49,49,.3) !important; }
+        .hero-copy { max-width: 650px; }
+        .audience-card {
+            appearance: none;
+            width: 100%;
+            text-align: left;
+            color: #fff;
+            background: rgba(255,255,255,.025);
+            border: 1px solid rgba(255,255,255,.09);
+            border-radius: 24px;
+            padding: 26px;
+            cursor: pointer;
+            transition: transform .25s ease, border-color .25s ease, background-color .25s ease;
+        }
+        .audience-card:hover { transform: translateY(-3px); border-color: rgba(255,49,49,.5); background: rgba(255,49,49,.045); }
+        .audience-card.is-active { border-color: #ff3131; background: rgba(255,49,49,.07); box-shadow: 0 0 0 1px rgba(255,49,49,.12), 0 18px 55px rgba(255,49,49,.08); }
+        .audience-icon { width: 46px; height: 46px; display:grid; place-items:center; border-radius:15px; background:rgba(255,49,49,.12); color:#ff3131; margin-bottom:22px; }
+        .audience-arrow { transition: transform .25s ease; }
+        .audience-card:hover .audience-arrow { transform: translateX(4px); }
+        .steps-section { overflow: hidden; }
+        .steps-grid {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 22px;
+        }
+        .steps-grid::before {
+            content: none;
+        }
+        .step-card {
+            position: relative;
+            min-height: 218px;
+            padding: 32px;
+            border-radius: 24px;
+            border: 1px solid rgba(255,255,255,.075);
+            background: linear-gradient(145deg, rgba(255,255,255,.04), rgba(255,255,255,.012));
+            overflow: hidden;
+            transition: transform .25s ease, border-color .25s ease, background-color .25s ease;
+        }
+        .step-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 28px;
+            width: 86px;
+            height: 2px;
+            background: linear-gradient(90deg, #ff3131, rgba(255,49,49,0));
+            box-shadow: 0 0 18px rgba(255,49,49,.45);
+        }
+        .step-card:hover { transform: translateY(-4px); border-color: rgba(255,49,49,.32); }
+        .step-number {
+            position: relative;
+            z-index: 1;
+            width: 48px;
+            height: 48px;
+            display: grid;
+            place-items: center;
+            margin-bottom: 28px;
+            border-radius: 14px;
+            color: #ff3131;
+            background: rgba(255,49,49,.09);
+            border: 1px solid rgba(255,49,49,.25);
+            box-shadow: 0 0 24px rgba(255,49,49,.09);
+            font-size: .82rem;
+            font-weight: 900;
+            letter-spacing: .08em;
+        }
+        .step-card h3 { font-size: 1.18rem; margin-bottom: 10px; }
+        .step-card p { font-size: .92rem; line-height: 1.65; color: #a1a1aa; }
+        .audience-options {
+            display: grid;
+            gap: 20px;
+        }
+        .audience-shell {
+            padding: 44px;
+            border: 1px solid rgba(255,255,255,.06);
+            border-radius: 32px;
+            background: rgba(255,255,255,.018);
+        }
+        .municipal-cta { display:none; }
+        body[data-audience="municipality"] .consumer-downloads { display:none !important; }
+        body[data-audience="municipality"] .municipal-cta { display:inline-flex; }
+        body[data-audience="municipality"] .consumer-only { display:none; }
+        @media (max-width:640px) {
+            #hero::before {
+                left: -28%;
+                right: -28%;
+                top: 7%;
+                bottom: -5%;
+                background-image:
+                    linear-gradient(rgba(255,49,49,.31) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255,49,49,.31) 1px, transparent 1px);
+                background-size: 40px 40px;
+                transform: none;
+                opacity: .88;
+                -webkit-mask-image: radial-gradient(ellipse 92% 82% at 50% 53%, #000 5%, rgba(0,0,0,.9) 48%, transparent 91%);
+                mask-image: radial-gradient(ellipse 92% 82% at 50% 53%, #000 5%, rgba(0,0,0,.9) 48%, transparent 91%);
+            }
+            #hero::after {
+                width: 165vw;
+                height: 760px;
+                bottom: -245px;
+                background: radial-gradient(ellipse, rgba(255,49,49,.52) 0%, rgba(255,49,49,.24) 38%, rgba(255,49,49,.09) 63%, transparent 82%);
+                filter: blur(14px);
+            }
+            .hero-bg {
+                top: -8%;
+                width: 135vw;
+                height: 760px;
+                background: radial-gradient(circle, rgba(255,49,49,.23) 0%, rgba(255,49,49,.07) 42%, rgba(8,8,8,0) 73%);
+            }
+            #hero-title { font-size: clamp(2.55rem, 12vw, 4rem); width: 100%; }
+            #hero-subtitle { max-width: 34rem; }
+            .store-btn { width: min(100%, 292px) !important; }
+            #para-ti { padding-left: 20px; padding-right: 20px; }
+            .audience-shell { padding: 36px 24px; border-radius: 26px; }
+            .audience-options { gap: 18px; }
+            .audience-card { padding: 30px 24px; }
+            #audience-status { margin-top: 28px; padding: 0 8px 2px; }
+            .steps-grid { grid-template-columns: 1fr; gap: 14px; }
+            .step-card { min-height: 0; padding: 26px 22px 26px 90px; }
+            .step-card::before { left: 20px; width: 64px; }
+            .step-number { position: absolute; left: 22px; top: 26px; margin: 0; }
+        }
+    </style>
+    <link rel="stylesheet" href="/styles.css">
+    <style id="rc-splash-css">
+      #rc-splash{position:fixed;inset:0;z-index:9999;background:#080808;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .45s ease;padding:24px}
+      #rc-splash.rc-hide{opacity:0;pointer-events:none}
+      #rc-splash .rc-glow{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);width:420px;height:420px;background:radial-gradient(circle,rgba(255,49,49,.12),transparent 70%);pointer-events:none}
+      .rc-sk{background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.10) 37%,rgba(255,255,255,.04) 63%);background-size:400% 100%;animation:rc-shimmer 1.4s ease infinite;border-radius:14px}
+      @keyframes rc-shimmer{0%{background-position:100% 0}100%{background-position:0 0}}
+      .rc-sk-logo{width:88px;height:88px;border-radius:26px;box-shadow:0 0 50px rgba(255,49,49,.25)}
+      .rc-sk-badge{width:180px;height:26px;border-radius:999px}
+      .rc-sk-line{height:26px}
+      .rc-sk-btns{display:flex;gap:14px;margin-top:10px}
+      .rc-sk-btn{width:150px;height:52px;border-radius:16px}
+      @media (max-width:640px){.rc-sk-btns{flex-direction:column}.rc-sk-btn{width:220px}}
+    </style>
+</head>
+<body class="antialiased selection:bg-primary selection:text-white overflow-x-hidden">
+<div id="rc-splash" aria-hidden="true">
+    <div class="rc-glow"></div>
+    <div class="rc-sk rc-sk-logo"></div>
+    <div class="rc-sk rc-sk-badge"></div>
+    <div class="rc-sk rc-sk-line" style="width:min(78vw,300px)"></div>
+    <div class="rc-sk rc-sk-line" style="width:min(60vw,220px)"></div>
+    <div class="rc-sk-btns">
+        <div class="rc-sk rc-sk-btn"></div>
+        <div class="rc-sk rc-sk-btn"></div>
+    </div>
+</div>
+
+<div class="relative w-full overflow-hidden flex flex-col min-h-screen">
+
+    <div class="hero-bg"></div>
+
+    <!-- Navigation -->
+    <nav class="fixed w-full z-50 glass-nav">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <img src="logo.png" alt="RedCarpet Logo" class="w-10 h-10 rounded-xl shadow-[0_0_20px_rgba(255,49,49,0.3)]">
+                <span class="font-sans font-bold text-xl tracking-tight">REDCARPET</span>
+            </div>
+            <div class="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
+                <a href="#features" class="hover:text-white transition-colors">Características</a>
+                <a href="/ayuntamientos" class="hover:text-white transition-colors">Ayuntamientos</a>
+                <a href="mailto:soporte.redcarpet@gmail.com" class="hover:text-white transition-colors">Soporte</a>
+            </div>
+            <a href="#download" id="cta-get" class="bg-primary text-white px-6 py-2.5 rounded-full text-sm font-bold hover:bg-red-600 transition-all shadow-[0_0_20px_rgba(255,49,49,0.3)] hover:shadow-[0_0_30px_rgba(255,49,49,0.5)]">
+                Obtener App
+            </a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <main id="hero" class="relative pt-40 pb-24 px-6 flex flex-col items-center justify-center min-h-screen text-center">
+        <img src="logo.png" alt="RedCarpet App Icon" class="w-28 h-28 rounded-3xl mb-8 shadow-[0_0_50px_rgba(255,49,49,0.4)] border border-white/10 animate-bounce" style="animation-duration: 3s;">
+
+        <h1 id="hero-title" class="text-4xl md:text-6xl lg:text-7xl font-sans font-bold tracking-tight leading-[1.1] mb-10 text-white">
+            Nunca vuelvas a<br>
+            <span class="text-primary glow-text">caminar con miedo.</span>
+        </h1>
+
+        <!-- Download Buttons -->
+        <div id="download" class="consumer-downloads flex flex-col sm:flex-row items-center justify-center gap-4">
+            <!-- Apple App Store Button -->
+            <!-- Sin target="_blank": los navegadores in-app de TikTok/Instagram
+                 no pueden abrir pestañas nuevas y devolvían "acción no completada".
+                 Navegar en la misma vista deja que iOS abra el App Store. -->
+            <a href="https://apps.apple.com/es/app/redcarpet/id6755689618" rel="noopener" class="store-btn w-full sm:w-auto shadow-[0_0_30px_rgba(255,255,255,0.1)]">
+                <svg viewBox="0 0 384 512" class="w-8 h-8 fill-current"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+                <div class="text-left">
+                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-60">Consíguelo en el</div>
+                    <div class="text-lg font-black leading-tight">App Store</div>
+                </div>
+            </a>
+            
+            <!-- Google Play Store Button (sin target="_blank" por lo mismo) -->
+            <a href="https://play.google.com/store/apps/details?id=com.vibecode.redcarpet" rel="noopener noreferrer" class="store-btn android w-full sm:w-auto">
+                <svg viewBox="0 0 512 512" class="w-8 h-8 fill-current"><path d="M325.3 234.3L104.6 13l280.8 161.2-60.1 60.1zM47 0C34 6.8 25.3 19.2 25.3 35.3v441.3c0 16.1 8.7 28.5 21.7 35.3l256.6-256L47 0zm425.2 225.6l-58.9-34.1-65.7 64.5 65.7 64.5 60.1-34.1c18-14.3 18-46.5-1.2-60.8zM104.6 499l280.8-161.2-60.1-60.1L104.6 499z"/></svg>
+                <div class="text-left">
+                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-60">DISPONIBLE EN</div>
+                    <div class="text-lg font-black leading-tight">Google Play</div>
+                </div>
+            </a>
+        </div>
+        <a href="/ayuntamientos" class="municipal-cta items-center gap-3 bg-primary text-white px-7 py-4 rounded-2xl font-bold shadow-[0_0_30px_rgba(255,49,49,.35)] hover:bg-red-600 transition-all">
+            Descubre RedCarpet para tu ciudad <span aria-hidden="true">→</span>
+        </a>
+    </main>
+
+    <!-- Features Section -->
+    <section id="features" class="py-24 px-6 border-t border-white/5 relative z-10">
+        <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[60px] -z-10 pointer-events-none"></div>
+        <div class="max-w-7xl mx-auto">
+            <h2 id="features-title" class="text-3xl lg:text-4xl font-sans font-bold mb-16 text-center tracking-tight">Tecnología diseñada para <br><span class="text-primary">protegerte</span></h2>
+            
+            <div class="grid md:grid-cols-3 gap-8">
+                <!-- Feature 1 -->
+                <div class="glass-card p-8 rounded-[2rem]">
+                    <div class="w-14 h-14 bg-primary/20 border border-primary/30 text-primary rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(255,49,49,0.2)]">
+                        <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    </div>
+                    <h3 id="feature-1-title" class="text-xl font-sans font-bold mb-3 text-white">Botón SOS Inteligente</h3>
+                    <p id="feature-1-copy" class="text-sm text-zinc-400 leading-relaxed font-medium">Ante cualquier situación de riesgo, un solo toque transmite en vivo audio, video y tu ubicación exacta a todos tus contactos de confianza.</p>
+                </div>
+
+                <!-- Feature 2 -->
+                <div class="glass-card p-8 rounded-[2rem]">
+                    <div class="w-14 h-14 bg-primary/20 border border-primary/30 text-primary rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(255,49,49,0.2)]">
+                        <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                    </div>
+                    <h3 id="feature-2-title" class="text-xl font-sans font-bold mb-3 text-white">Rutas de Confort IA</h3>
+                    <p id="feature-2-copy" class="text-sm text-zinc-400 leading-relaxed font-medium">Nuestro sistema no busca el camino más corto, sino el más seguro. Evita calles oscuras y solitarias priorizando zonas iluminadas y transitadas.</p>
+                </div>
+
+                <!-- Feature 3 -->
+                <div class="glass-card p-8 rounded-[2rem]">
+                    <div class="w-14 h-14 bg-primary/20 border border-primary/30 text-primary rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(255,49,49,0.2)]">
+                        <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                    </div>
+                    <h3 id="feature-3-title" class="text-xl font-sans font-bold mb-3 text-white">Red Familiar</h3>
+                    <p id="feature-3-copy" class="text-sm text-zinc-400 leading-relaxed font-medium">Conecta a tus seres queridos en un círculo privado. Ellos recibirán alertas automáticas cuando llegues a tu destino sano y salvo.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Nunca estás solo -->
+    <section class="consumer-only py-24 px-6 border-t border-white/5 relative z-10">
+        <div class="max-w-5xl mx-auto text-center">
+            <h2 class="text-3xl lg:text-5xl font-sans font-bold tracking-tight mb-4">Nunca estás <span class="text-primary glow-text">solo</span></h2>
+            <p class="text-zinc-400 max-w-2xl mx-auto mb-14">Tres gestos que lo cambian todo cuando más lo necesitas.</p>
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="glass-card p-8 rounded-[2rem]">
+                    <div class="text-4xl mb-4">🆘</div>
+                    <h3 class="text-lg font-bold mb-2">Activa la alerta</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">Un solo toque avisa al 112 y a tu círculo de confianza con tu ubicación en vivo.</p>
+                </div>
+                <div class="glass-card p-8 rounded-[2rem]">
+                    <div class="text-4xl mb-4">🎥</div>
+                    <h3 class="text-lg font-bold mb-2">Graba lo que pasa</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">Audio y vídeo en tiempo real quedan guardados como evidencia, aunque bloquees el móvil.</p>
+                </div>
+                <div class="glass-card p-8 rounded-[2rem]">
+                    <div class="text-4xl mb-4">🤝</div>
+                    <h3 class="text-lg font-bold mb-2">Recibe ayuda</h3>
+                    <p class="text-sm text-zinc-400 leading-relaxed">Tus contactos ven dónde estás y pueden actuar al instante. Nunca caminas solo.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="consumer-only py-16 px-6 border-t border-white/5 bg-white/[.015] relative z-10">
+        <div class="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+            <div><div class="text-4xl font-bold text-primary mb-1">24/7</div><div class="text-[11px] uppercase tracking-widest text-zinc-500">Protección continua</div></div>
+            <div><div class="text-4xl font-bold text-primary mb-1">133+</div><div class="text-[11px] uppercase tracking-widest text-zinc-500">Zonas mapeadas</div></div>
+            <div><div class="text-4xl font-bold text-primary mb-1">7</div><div class="text-[11px] uppercase tracking-widest text-zinc-500">Idiomas</div></div>
+            <div><div class="text-4xl font-bold text-primary mb-1">0€</div><div class="text-[11px] uppercase tracking-widest text-zinc-500">Gratis para ti</div></div>
+        </div>
+    </section>
+
+    <!-- Más funciones -->
+    <section class="consumer-only py-24 px-6 border-t border-white/5 relative z-10">
+        <div class="max-w-6xl mx-auto">
+            <h2 class="text-3xl lg:text-4xl font-sans font-bold mb-16 text-center tracking-tight">Todo lo que llevas <span class="text-primary">de tu lado</span></h2>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="glass-card p-6 rounded-3xl"><div class="text-3xl mb-3">📲</div><h3 class="font-bold mb-1">Widget de SOS</h3><p class="text-xs text-zinc-400 leading-relaxed">Activa la emergencia desde la pantalla de inicio, sin abrir la app.</p></div>
+                <div class="glass-card p-6 rounded-3xl"><div class="text-3xl mb-3">🏠</div><h3 class="font-bold mb-1">Zonas seguras</h3><p class="text-xs text-zinc-400 leading-relaxed">Avisos automáticos cuando llegas a casa o a lugares de confianza.</p></div>
+                <div class="glass-card p-6 rounded-3xl"><div class="text-3xl mb-3">🛡️</div><h3 class="font-bold mb-1">Control parental</h3><p class="text-xs text-zinc-400 leading-relaxed">Verificación de cuentas y consentimiento parental para menores (RGPD).</p></div>
+                <div class="glass-card p-6 rounded-3xl"><div class="text-3xl mb-3">🌍</div><h3 class="font-bold mb-1">En 7 idiomas</h3><p class="text-xs text-zinc-400 leading-relaxed">Te acompaña estés donde estés, en tu idioma.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Por qué RedCarpet -->
+    <section class="consumer-only py-24 px-6 border-t border-white/5 bg-white/[.015] relative z-10">
+        <div class="max-w-4xl mx-auto">
+            <h2 class="text-3xl lg:text-4xl font-sans font-bold mb-12 text-center tracking-tight">Por qué elegir <span class="text-primary">RedCarpet</span></h2>
+            <div class="grid sm:grid-cols-2 gap-x-10 gap-y-5">
+                <div class="flex gap-3"><span class="text-primary text-xl">✓</span><p class="text-zinc-300"><strong class="text-white">Protección real</strong>, no una simple alarma: ubicación en vivo y evidencia.</p></div>
+                <div class="flex gap-3"><span class="text-primary text-xl">✓</span><p class="text-zinc-300"><strong class="text-white">Rutas que evitan el peligro</strong>, no solo el camino corto.</p></div>
+                <div class="flex gap-3"><span class="text-primary text-xl">✓</span><p class="text-zinc-300"><strong class="text-white">Tu familia tranquila</strong>: saben que has llegado bien.</p></div>
+                <div class="flex gap-3"><span class="text-primary text-xl">✓</span><p class="text-zinc-300"><strong class="text-white">Privacidad por diseño</strong> y datos protegidos (RGPD).</p></div>
+                <div class="flex gap-3"><span class="text-primary text-xl">✓</span><p class="text-zinc-300"><strong class="text-white">Comunidad verificada</strong>, sin perfiles falsos.</p></div>
+                <div class="flex gap-3"><span class="text-primary text-xl">✓</span><p class="text-zinc-300"><strong class="text-white">Gratis</strong> y disponible en iOS y Android.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Cómo funciona -->
+    <section class="consumer-only steps-section py-24 px-6 border-t border-white/5 relative z-10">
+        <div class="max-w-5xl mx-auto">
+            <div class="text-center mb-14">
+                <p class="text-primary text-xs font-bold tracking-widest uppercase mb-4">Así de sencillo</p>
+                <h2 class="text-3xl lg:text-4xl font-sans font-bold tracking-tight">Empieza en <span class="text-primary">un minuto</span></h2>
+            </div>
+            <div class="steps-grid">
+                <article class="step-card"><div class="step-number">01</div><h3 class="font-bold">Descarga la app</h3><p>Disponible gratis en App Store y Google Play, en tu idioma.</p></article>
+                <article class="step-card"><div class="step-number">02</div><h3 class="font-bold">Crea tu círculo</h3><p>Añade a las personas de confianza que quieres que te acompañen.</p></article>
+                <article class="step-card"><div class="step-number">03</div><h3 class="font-bold">Muévete con tranquilidad</h3><p>Elige tu ruta y mantén el SOS siempre a un toque de distancia.</p></article>
+            </div>
+        </div>
+    </section>
+
+    <!-- Selector de audiencia -->
+    <section id="para-ti" class="py-24 px-6 border-t border-white/5 bg-white/[.015] relative z-10">
+        <div class="audience-shell max-w-5xl mx-auto">
+            <div class="text-center mb-12">
+                <p class="text-primary text-xs font-bold tracking-widest uppercase mb-4">Una plataforma, dos experiencias</p>
+                <h2 class="text-3xl lg:text-5xl font-sans font-bold tracking-tight mb-4">¿Qué necesitas proteger?</h2>
+                <p class="text-zinc-400 max-w-2xl mx-auto">Elige tu perfil y te mostraremos la versión de RedCarpet pensada para ti.</p>
+            </div>
+            <div class="audience-options md:grid-cols-2" role="group" aria-label="Selecciona tu perfil">
+                <button type="button" class="audience-card is-active" data-audience-option="consumer" aria-pressed="true">
+                    <span class="audience-icon" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>
+                    </span>
+                    <span class="flex items-center justify-between gap-4">
+                        <span><strong class="block text-xl mb-2">Soy usuario</strong><span class="block text-sm text-zinc-400 leading-relaxed">Quiero moverme con más seguridad y cuidar de las personas que me importan.</span></span>
+                        <span class="audience-arrow text-primary text-2xl" aria-hidden="true">→</span>
+                    </span>
+                </button>
+                <button type="button" class="audience-card" data-audience-option="municipality" aria-pressed="false">
+                    <span class="audience-icon" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V10m4 11V10m6 11V10m4 11V10M3 10h18L12 3 3 10Z"/></svg>
+                    </span>
+                    <span class="flex items-center justify-between gap-4">
+                        <span><strong class="block text-xl mb-2">Represento a un ayuntamiento</strong><span class="block text-sm text-zinc-400 leading-relaxed">Quiero entender la seguridad urbana y ofrecer una herramienta útil a la ciudadanía.</span></span>
+                        <span class="audience-arrow text-primary text-2xl" aria-hidden="true">→</span>
+                    </span>
+                </button>
+            </div>
+            <p id="audience-status" class="text-center text-xs text-zinc-500 mt-6" aria-live="polite">Estás viendo la experiencia para usuarios.</p>
+        </div>
+    </section>
+
+    <!-- CTA final descarga -->
+    <section class="py-24 px-6 border-t border-white/5 relative z-10 text-center overflow-hidden">
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-primary/10 rounded-full blur-[60px] -z-10 pointer-events-none"></div>
+        <h2 id="final-title" class="text-3xl lg:text-5xl font-sans font-bold tracking-tight mb-5">Tu seguridad, en la palma de tu mano.</h2>
+        <p id="final-copy" class="text-zinc-400 max-w-xl mx-auto mb-10">Descarga RedCarpet y empieza a moverte con una capa más de tranquilidad.</p>
+        <div class="consumer-downloads flex flex-col sm:flex-row items-center justify-center gap-4">
+            <a href="https://apps.apple.com/es/app/redcarpet/id6755689618" rel="noopener" class="store-btn w-full sm:w-auto shadow-[0_0_30px_rgba(255,255,255,0.1)]">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+                <div class="text-left"><div class="text-[10px] font-bold uppercase tracking-wider opacity-60">Consíguelo en el</div><div class="text-lg font-black leading-tight">App Store</div></div>
+            </a>
+            <a href="https://play.google.com/store/apps/details?id=com.vibecode.redcarpet" rel="noopener noreferrer" class="store-btn android w-full sm:w-auto">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L2.99.19a1.51 1.51 0 0 0-.755-.19L13.544 10.99zm0 2.02L2.211 24c.254.005.516-.06.752-.207l13.847-7.79-3.266-3.244z"/></svg>
+                <div class="text-left"><div class="text-[10px] font-bold uppercase tracking-wider opacity-60">DISPONIBLE EN</div><div class="text-lg font-black leading-tight">Google Play</div></div>
+            </a>
+        </div>
+        <a href="/ayuntamientos" class="municipal-cta items-center gap-3 bg-primary text-white px-7 py-4 rounded-2xl font-bold shadow-[0_0_30px_rgba(255,49,49,.35)] hover:bg-red-600 transition-all">
+            Solicitar información para mi ciudad <span aria-hidden="true">→</span>
+        </a>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/5 py-12 text-center text-zinc-600">
+        <div class="flex items-center justify-center gap-2 mb-6">
+            <img src="logo.png" alt="Logo" class="w-6 h-6 rounded-md opacity-50 grayscale">
+            <span class="font-sans font-bold text-sm">REDCARPET</span>
+        </div>
+        <div class="flex items-center justify-center gap-6 mb-6 font-medium text-xs uppercase tracking-widest">
+            <a href="mailto:soporte.redcarpet@gmail.com" class="hover:text-white transition-colors">Soporte</a>
+            <a href="privacy.html" class="hover:text-white transition-colors">Privacidad</a>
+        </div>
+        <p class="text-xs">&copy; 2026 RedCarpet Security Systems. Todos los derechos reservados.</p>
+    </footer>
+
+</div>
+
+<!-- Aviso para navegadores in-app (TikTok/Instagram/Facebook): sus webviews
+     bloquean la apertura del App Store/Play. Se sugiere abrir en el navegador. -->
+<div id="inapp-banner" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#111;border-top:1px solid rgba(255,255,255,.1);padding:16px;text-align:center;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <p style="font-size:14px;font-weight:800;margin-bottom:4px;">Para descargar, abre esta página en tu navegador</p>
+  <p id="inapp-hint" style="font-size:12px;opacity:.6;">Pulsa <b>•••</b> arriba a la derecha y elige <b>"Abrir en el navegador"</b>.</p>
+</div>
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  // Detecta los webviews in-app más restrictivos.
+  var inApp = /(TikTok|musical_ly|Bytedance|Instagram|FBAN|FBAV|FB_IAB|Snapchat|Twitter|Line\/|Pinterest)/i.test(ua);
+  if (!inApp) return;
+  var b = document.getElementById('inapp-banner');
+  var hint = document.getElementById('inapp-hint');
+  // Ajusta la pista según iOS/Android.
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    hint.innerHTML = 'Pulsa <b>•••</b> arriba y elige <b>"Abrir en el navegador"</b> (Safari).';
+  } else if (/Android/i.test(ua)) {
+    hint.innerHTML = 'Pulsa <b>⋮</b> arriba y elige <b>"Abrir en Chrome/navegador"</b>.';
+  }
+  if (b) b.style.display = 'block';
+})();
+
+// CTA "Obtener App": lleva DIRECTO a la tienda según el dispositivo.
+(function () {
+  var cta = document.getElementById('cta-get');
+  if (!cta) return;
+  var ua = navigator.userAgent || navigator.vendor || '';
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(ua) && 'ontouchend' in document);
+  var isAndroid = /Android/i.test(ua);
+  if (isIOS) {
+    cta.setAttribute('href', 'https://apps.apple.com/es/app/redcarpet/id6755689618');
+  } else if (isAndroid) {
+    cta.setAttribute('href', 'https://play.google.com/store/apps/details?id=com.vibecode.redcarpet');
+  }
+  // En escritorio (sin OS móvil) se queda en #download: hace scroll a ambos botones.
+})();
+
+// Personaliza la propuesta de valor sin duplicar la landing ni recargar la página.
+(function () {
+  var content = {
+    consumer: {
+      heroTitle: 'Nunca vuelvas a<br><span class="text-primary glow-text">caminar con miedo.</span>',
+      heroSubtitle: 'Rutas más seguras, seguimiento en tiempo real y un círculo de confianza que te acompaña hasta llegar.',
+      featuresTitle: 'Tecnología diseñada para <br><span class="text-primary">protegerte</span>',
+      features: [
+        ['Botón SOS Inteligente', 'Ante cualquier situación de riesgo, un solo toque transmite en vivo audio, vídeo y tu ubicación exacta a tus contactos de confianza.'],
+        ['Rutas más seguras', 'Elige entre una ruta rápida, equilibrada o segura según el contexto y muévete con más información.'],
+        ['Tu círculo de confianza', 'Comparte tu trayecto y permite que las personas que te importan sepan cuándo has llegado.']
+      ],
+      finalTitle: 'Tu seguridad, en la palma de tu mano.',
+      finalCopy: 'Descarga RedCarpet y empieza a moverte con una capa más de tranquilidad.',
+      status: 'Estás viendo la experiencia para usuarios.'
+    },
+    municipality: {
+      heroTitle: 'Una ciudad que entiende<br><span class="text-primary glow-text">cómo se mueve su gente.</span>',
+      heroSubtitle: 'Tecnología para detectar patrones de riesgo, mejorar la prevención y ofrecer una movilidad urbana más segura.',
+      featuresTitle: 'Inteligencia urbana para <br><span class="text-primary">tomar mejores decisiones</span>',
+      features: [
+        ['Mapa de percepción ciudadana', 'Visualiza incidencias y señales reportadas por la comunidad para identificar puntos que requieren atención.'],
+        ['Datos para la prevención', 'Convierte información urbana en una visión clara que ayude a priorizar actuaciones y recursos.'],
+        ['Un canal útil para la ciudadanía', 'Ofrece una herramienta cotidiana de rutas, acompañamiento y participación que genera valor desde el primer uso.']
+      ],
+      finalTitle: 'Construyamos una ciudad más segura.',
+      finalCopy: 'Descubre cómo RedCarpet puede adaptarse a las necesidades de tu municipio.',
+      status: 'Estás viendo la experiencia para ayuntamientos.'
+    }
+  };
+
+  function setText(id, value, html) {
+    var element = document.getElementById(id);
+    if (!element) return;
+    if (html) element.innerHTML = value;
+    else element.textContent = value;
+  }
+
+  function setAudience(audience, shouldScroll) {
+    var selected = content[audience] ? audience : 'consumer';
+    var data = content[selected];
+    document.body.setAttribute('data-audience', selected);
+    setText('hero-title', data.heroTitle, true);
+    setText('hero-subtitle', data.heroSubtitle);
+    setText('features-title', data.featuresTitle, true);
+    data.features.forEach(function (feature, index) {
+      setText('feature-' + (index + 1) + '-title', feature[0]);
+      setText('feature-' + (index + 1) + '-copy', feature[1]);
+    });
+    setText('final-title', data.finalTitle);
+    setText('final-copy', data.finalCopy);
+    setText('audience-status', data.status);
+    var topCta = document.getElementById('cta-get');
+    if (topCta) {
+      if (selected === 'municipality') {
+        topCta.textContent = 'Para ayuntamientos';
+        topCta.setAttribute('href', '/ayuntamientos');
+      } else {
+        topCta.textContent = 'Obtener App';
+        var ua = navigator.userAgent || navigator.vendor || '';
+        var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(ua) && 'ontouchend' in document);
+        var isAndroid = /Android/i.test(ua);
+        topCta.setAttribute('href', isIOS
+          ? 'https://apps.apple.com/es/app/redcarpet/id6755689618'
+          : isAndroid
+            ? 'https://play.google.com/store/apps/details?id=com.vibecode.redcarpet'
+            : '#download');
+      }
+    }
+    document.querySelectorAll('[data-audience-option]').forEach(function (button) {
+      var active = button.getAttribute('data-audience-option') === selected;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    try { localStorage.setItem('redcarpet-audience', selected); } catch (error) {}
+    if (shouldScroll) {
+      window.setTimeout(function () {
+        document.getElementById('hero').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    }
+  }
+
+  document.querySelectorAll('[data-audience-option]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      setAudience(button.getAttribute('data-audience-option'), true);
+    });
+  });
+  var savedAudience = 'consumer';
+  try { savedAudience = localStorage.getItem('redcarpet-audience') || 'consumer'; } catch (error) {}
+  setAudience(savedAudience, false);
+})();
+</script>
+<script>
+  (function(){
+    function hide(){var s=document.getElementById('rc-splash');if(s&&!s.classList.contains('rc-hide')){s.classList.add('rc-hide');setTimeout(function(){if(s&&s.parentNode)s.parentNode.removeChild(s);},500);}}
+    // Ocultar en cuanto el DOM está listo (el CSS ya cargó): así el overlay
+    // no bloquea el scroll en móvil esperando a todas las imágenes.
+    if(document.readyState!=='loading'){hide();}
+    else{document.addEventListener('DOMContentLoaded',hide);}
+    window.addEventListener('load',hide);
+    setTimeout(hide,1500);
+  })();
+</script>
+</body>
+</html>

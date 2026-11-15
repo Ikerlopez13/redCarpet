@@ -18,9 +18,12 @@ export interface BusinessListing {
 interface Props {
     business: BusinessListing | null;
     onClose: () => void;
+    onAddStop?: (business: BusinessListing) => void;
+    addingStop?: boolean;
+    error?: string;
 }
 
-export const BusinessDetailModal: React.FC<Props> = ({ business, onClose }) => {
+export const BusinessDetailModal: React.FC<Props> = ({ business, onClose, onAddStop, addingStop = false, error }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     if (!business) return null;
@@ -83,6 +86,9 @@ export const BusinessDetailModal: React.FC<Props> = ({ business, onClose }) => {
                 )}
 
                 {/* Acciones */}
+                {onAddStop && <button disabled={addingStop} onClick={() => onAddStop(b)} className="mb-3 w-full rounded-2xl bg-amber-300 p-4 font-bold text-black disabled:opacity-50">{t(addingStop ? 'route_stops.recalculating' : 'route_stops.add')}</button>}
+                {error && <p role="alert" className="mb-3 text-sm text-red-300">{error}</p>}
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.name} ${b.address || `${b.lat},${b.lng}`}`)}`} target="_blank" rel="noopener noreferrer" className="mb-3 block rounded-2xl border border-white/20 p-3 text-center text-white">{t('route_stops.google')}</a>
                 <div className="grid grid-cols-3 gap-2">
                     <button
                         onClick={call}
@@ -101,11 +107,12 @@ export const BusinessDetailModal: React.FC<Props> = ({ business, onClose }) => {
                         <span className="text-[10px] font-bold uppercase tracking-wider">{t('bizcard.website')}</span>
                     </button>
                     <button
-                        onClick={directions}
+                        onClick={onAddStop ? () => onAddStop(b) : directions}
+                        disabled={addingStop}
                         className="flex flex-col items-center gap-1.5 py-3 rounded-2xl bg-white/5 border border-white/10 text-white hover:bg-white/10 active:scale-95 transition-all"
                     >
                         <Navigation size={18} className="text-amber-400" />
-                        <span className="text-[10px] font-bold uppercase tracking-wider">{t('bizcard.directions')}</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider">{t(onAddStop ? 'route_stops.add' : 'bizcard.directions')}</span>
                     </button>
                 </div>
             </div>

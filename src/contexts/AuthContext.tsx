@@ -13,32 +13,36 @@ import {
 } from '../services/authService';
 
 let locationTrackingStop: (() => Promise<void>) | null = null;
+let locationTrackingMode: 'native' | 'foreground' | null = null;
 let locationTrackingUserId: string | null = null;
 let locationTrackingOperation: Promise<void> = Promise.resolve();
 
-function ensureLocationTracking(userId: string): Promise<void> {
+export function ensureLocationTracking(userId: string, retryForeground = false): Promise<void> {
     locationTrackingOperation = locationTrackingOperation
         .catch(() => {})
         .then(async () => {
-            if (locationTrackingUserId === userId && locationTrackingStop) return;
+            if (locationTrackingUserId === userId && locationTrackingStop && !(retryForeground && locationTrackingMode === 'foreground')) return;
             if (locationTrackingStop) await locationTrackingStop().catch(() => {});
             locationTrackingStop = null;
             locationTrackingUserId = null;
+            locationTrackingMode = null;
 
             const tracker = await startLocationTracking(userId);
+            locationTrackingMode = tracker.mode;
             locationTrackingStop = tracker.stop;
             locationTrackingUserId = userId;
         });
     return locationTrackingOperation;
 }
 
-function stopLocationTracking(): Promise<void> {
+export function stopLocationTracking(): Promise<void> {
     locationTrackingOperation = locationTrackingOperation
         .catch(() => {})
         .then(async () => {
             if (locationTrackingStop) await locationTrackingStop().catch(console.error);
             locationTrackingStop = null;
             locationTrackingUserId = null;
+            locationTrackingMode = null;
         });
     return locationTrackingOperation;
 }
@@ -147,17 +151,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                         setIsLoading(false);
                         fetchAndSetProfile(loggedUser);
 
-                        // El panel de administración (/dashboard, /god) NO debe rastrear la
-                        // ubicación del operador: pedir geolocalización en Safari de escritorio
-                        // cuelga el arranque (getCurrentPosition sin GPS/permiso). Solo la app.
-                        const onDashboard = window.location.pathname.startsWith('/dashboard');
-                        if (!onDashboard) {
-                            // Start location tracking for all users so contacts always see fresh data
-                            ensureLocationTracking(loggedUser.id)
-                                .catch(err => console.warn('[AuthContext] Location tracking start error (non-fatal):', err));
-
-                        }
-
                         // Vincular invitaciones pendientes: si alguien te invitó antes de
                         // tener cuenta, ahora su solicitud pasa a pendiente automáticamente.
                         supabase.rpc('link_pending_invites', { p_user_id: loggedUser.id }).catch(() => {});
@@ -186,13 +179,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     setIsLoading(false);
                     fetchAndSetProfile(loggedUser);
                     updatePremiumStatus(loggedUser);
-                    // Rastreo en 2º plano también en login nuevo (idempotente), salvo en
-                    // el panel de administración, que no rastrea al operador.
-                    if (!window.location.pathname.startsWith('/dashboard')) {
-                        ensureLocationTracking(loggedUser.id)
-                            .catch(err => console.warn('[AuthContext] Location tracking start error (non-fatal):', err));
-                    }
                 } else {
+                    void stopLocationTracking();
                     setUser(null);
                     setIsLoading(false);
                 }

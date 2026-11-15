@@ -8,10 +8,14 @@ import { SplashScreen } from '@capacitor/splash-screen'
 
 console.log("RedCarpet V3 Production Mode");
 
-// === CRASH RECOVERY: hide splash ALWAYS within 200ms ===
-// This ensures the native splash NEVER gets stuck and hides quickly.
-const hideSplash = () => SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => {});
-setTimeout(hideSplash, 200); // Reduced from 1000ms to load faster
+// Keep the native launch screen visible until React has painted its own full-screen
+// loader. This prevents the shell or bottom navigation flashing during startup.
+let splashHidden = false;
+const hideSplash = () => {
+  if (splashHidden) return;
+  splashHidden = true;
+  SplashScreen.hide({ fadeOutDuration: 280 }).catch(() => {});
+};
 
 // === GLOBAL ERROR HANDLER ===
 if (typeof window !== 'undefined') {
@@ -50,6 +54,9 @@ if (rootElement) {
         <App />
       </React.StrictMode>
     );
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => window.setTimeout(hideSplash, 180));
+    });
   } catch (err: any) {
     console.error("CRITICAL RENDER ERROR:", err);
     hideSplash();

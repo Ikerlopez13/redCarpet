@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { ROUTE_TYPES, type RouteType } from '../../config/routeTypes';
 import React from 'react';
 import { Source, Layer } from 'react-map-gl/mapbox';
 import type { LineLayer } from 'mapbox-gl';
@@ -72,7 +73,4 @@ export const RouteLine: React.FC<RouteLineProps> = ({
 };
 
 // Route colors for different safety levels
-export const ROUTE_COLORS = {
-    safe: '#10B981',      // Green
-    fast: '#EF4444'       // Red
-};
+export const ROUTE_COLORS = Object.fromEntries(Object.entries(ROUTE_TYPES).map(([id, mode]) => [id, mode.color])) as Record<RouteType, string>;

@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import FirebaseCore
+import TSBackgroundFetch
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -9,8 +10,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         FirebaseApp.configure()
+        // Required by Transistor: register native background tasks at launch,
+        // including launches where the web view has not initialized yet.
+        TSBackgroundFetch.sharedInstance()?.didFinishLaunching()
         // Override point for customization after application launch.
         return true
+    }
+
+    func application(_ application: UIApplication, performFetchWithCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard let fetchManager = TSBackgroundFetch.sharedInstance() else {
+            completionHandler(.noData)
+            return
+        }
+        fetchManager.perform(completionHandler: completionHandler, applicationState: application.applicationState)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

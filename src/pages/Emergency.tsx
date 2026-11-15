@@ -11,10 +11,9 @@ import {
     Shield,
     Grid
 } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { useAuth } from '../contexts/AuthContext';
 import { useSOS } from '../contexts/SOSContext.base';
-import { executeSOSProtocol } from '../services/sosService';
+import { executeSOSProtocol, startSOSPreview, stopSOSPreview } from '../services/sosService';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 
@@ -34,8 +33,16 @@ export const Emergency: React.FC = () => {
         setIsActivating(true);
         setError(null);
 
+        // Warm the native cameras while the alert is created. This keeps the
+        // transition into the live screen immediate and prevents a transparent
+        // WebView from being shown before a preview exists underneath it.
+        const cameraReady = startSOSPreview().catch((cameraError) => {
+            console.warn('[Emergency-Page] Camera prewarm failed:', cameraError);
+            return false;
+        });
+
         try {
-            console.log('[Emergency-Page] Single-click SOS Triggered');
+            console.log('[Emergency-Page] Confirmed SOS Triggered');
             
             // 1. Get or create group to ensure it never fails
             const { getFamilyGroup, createFamilyGroup } = await import('../services/familyService');
@@ -56,7 +63,7 @@ export const Emergency: React.FC = () => {
                 group = newGroup;
             }
 
-            // Execute the full SOS protocol (112 + Contacts + Location)
+            // Execute SOS for trusted contacts, recording and live location.
             const { alert, error: sosError } = await executeSOSProtocol(user.id, group.id, 'security');
 
             if (sosError || !alert) {
@@ -64,6 +71,9 @@ export const Emergency: React.FC = () => {
             }
 
             console.log('[Emergency-Page] SOS Activated successfully');
+
+            // Usually already resolved because it ran alongside the network work.
+            await cameraReady;
             
             // Redirect to the live tracking page
             navigate('/emergency-live', { 
@@ -75,17 +85,9 @@ export const Emergency: React.FC = () => {
                 replace: true
             });
             
-            // Call 112 at the same time, allowing the app to transition in the background.
-            // Android: NO se marca automáticamente aquí — la pantalla activa muestra un
-            // diálogo in-app "¿Quieres llamar al 112?" para no sacar al usuario de la app
-            // sin su confirmación. iOS mantiene el comportamiento actual.
-            if (Capacitor.getPlatform() !== 'android') {
-                setTimeout(() => {
-                    window.location.href = 'tel:112';
-                }, 500);
-            }
         } catch (err: any) {
             console.error('[Emergency-Page] SOS Activation failed:', err);
+            await stopSOSPreview().catch(() => {});
             setError(err.message || 'Error al activar SOS. Por favor, intenta de nuevo.');
             setIsActivating(false);
         }
@@ -105,6 +107,7 @@ export const Emergency: React.FC = () => {
 
     return (
         <div className="flex flex-col h-full w-full bg-[#0d0d0d] text-white overflow-hidden font-display relative">
+            <div id="sos-native-preview" className="fixed inset-0 z-0 pointer-events-none" />
             {/* Rich Background with Animated Gradients */}
             <div className="absolute inset-0 z-0">
                 <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_40%,_rgba(220,38,38,0.15)_0%,_transparent_70%)]" />
@@ -181,7 +184,7 @@ export const Emergency: React.FC = () => {
                         <div className="space-y-2">
                             <p className="text-sm font-bold text-white/90">{t('emergency.protocol')}</p>
                             <p className="text-[10px] text-white/40 font-medium leading-relaxed uppercase tracking-widest">
-                                {t('i18nfix.emergency_112')}
+                                Mantén pulsado el botón central para avisar a tus contactos y compartir vídeo y ubicación.
                             </p>
                         </div>
                     )}
@@ -198,7 +201,7 @@ export const Emergency: React.FC = () => {
                             <div className="p-1.5 bg-orange-500/20 rounded-lg text-orange-400">
                                 <Shield size={14} />
                             </div>
-                            <span className="text-[8px] font-bold uppercase tracking-wider text-white/40">112 Enlace</span>
+                            <span className="text-[8px] font-bold uppercase tracking-wider text-white/40">Contactos SOS</span>
                         </div>
                     </div>
                 </div>
@@ -230,7 +233,7 @@ export const Emergency: React.FC = () => {
                         <Info size={20} />
                     </div>
                     <p className="text-[9px] text-white/30 font-medium leading-relaxed uppercase tracking-wider">
-                        Urban Guide no es un servicio de emergencias oficial. Facilita la comunicación con tus contactos y autoridades.
+                        RedCarpet no es un servicio de emergencias oficial. En una emergencia llama directamente al 112.
                     </p>
                 </div>
             </div>

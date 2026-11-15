@@ -418,10 +418,9 @@
     "driving": "Voiture",
     "family_journeys": "Trajets des proches",
     "saved_destinations": "Destinations enregistrées",
-    "safe_route": "Itinéraire Intelligent",
+    "safe_route": "Itinéraire intelligent",
     "smart_desc": "Analysé pour votre tranquillité",
-    "balanced_route": "Équilibré",
-    "fast_route": "Le plus rapide",
+    "fast_route": "Itinéraire rapide",
     "caution": "Prudence",
     "start_nav": "Démarrer la navigation",
     "remaining": "restants",
@@ -431,14 +430,14 @@
     "transit_desc": "Arrêts très fréquentés et bien éclairés",
     "safe_desc": "Rues bien éclairées et fréquentées",
     "police_presence": "Présence policière fréquente",
-    "balanced_desc": "Équilibre entre sécurité et temps",
     "fast_desc": "Temps estimé le plus court",
     "crosses_conflict": "⚠️ Traverse {{count}} zone(s) à risque",
     "ai_prioritizing": "L'IA privilégie caméras et commerces",
     "calculating_dots": "Calcul...",
     "enhanced": "Amélioré",
-    "gate_safe_nav": "Navigation avec itinéraires sûrs",
-    "gate_unlimited": "Itinéraires illimités"
+    "gate_safe_nav": "Navigation avec itinéraires intelligents",
+    "gate_unlimited": "Itinéraires illimités",
+    "feature_title": "Itinéraires intelligents"
   },
   "eula": {
     "title": "Mentions légales",
@@ -514,7 +513,7 @@
     "clean_energy_desc": "Énergie propre équivalente"
   },
   "navigation": {
-    "loading": "Préparation de votre itinéraire sûr...",
+    "loading": "Préparation de votre itinéraire intelligent...",
     "arrival": "Arrivée à {{time}}",
     "finish": "Terminer",
     "continue_straight": "Continuez tout droit",
@@ -877,7 +876,7 @@
     "active_config": "Configuration active",
     "danger_zones": "Zones de danger",
     "realtime_alerts": "Alertes en temps réel",
-    "safe_routes": "Itinéraires sûrs",
+    "safe_routes": "Itinéraires intelligents",
     "nav_ai": "IA de navigation",
     "contacts": "Contacts",
     "manage_circle": "Gérer le cercle",
@@ -895,7 +894,7 @@
     "price": "Prix",
     "most_popular": "Le plus populaire",
     "coverage_spain": "Couverture dans toute l'Espagne",
-    "f_routes_unlimited": "Itinéraires sûrs illimités",
+    "f_routes_unlimited": "Itinéraires intelligents illimités",
     "f_priority": "Priorité totale sur les itinéraires et la sécurité",
     "f_sos": "SOS avancé",
     "f_smart_alerts": "Alertes intelligentes",
@@ -1067,5 +1066,67 @@
     "sub_terms_annual": "Premium Annuel : renouvellement annuel",
     "sub_terms_72h": "Pass 72h : achat unique (sans renouvellement)",
     "sub_terms_manage": "Le renouvellement se gère dans les Réglages du compte. Annule à tout moment avant le renouvellement."
+  },
+  "location_disclosure": {
+    "foreground_title": "Votre position dans RedCarpet",
+    "background_title": "Position lorsque l’application est fermée",
+    "foreground_body": "RedCarpet accède à votre position précise pour vous afficher sur la carte, calculer des itinéraires et joindre votre position aux alertes SOS. Elle collecte et envoie votre position à ses serveurs pour la partager avec votre cercle de confiance et les contacts choisis pour vos alertes et trajets partagés.",
+    "background_body": "RedCarpet collecte votre position précise et l’envoie à ses serveurs pour actualiser votre position dans votre cercle de confiance, vos alertes SOS et vos trajets partagés, même lorsque l’application est fermée ou inutilisée.",
+    "foreground_control": "Vous pouvez continuer sans accepter. Les fonctions nécessitant votre position seront indisponibles. Vous pouvez retirer l’autorisation dans les réglages de l’appareil.",
+    "background_control": "Le suivi en arrière-plan continue tant que vous restez connecté et que la localisation est autorisée, même sans trajet actif. Vous pouvez l’arrêter en vous déconnectant de RedCarpet ou en retirant l’autorisation dans les réglages. Si vous refusez, ce suivi ne sera pas activé.",
+    "accept": "Accepter et continuer",
+    "decline": "Pas maintenant"
+  },
+  "route_stops": {
+    "add": "Ajouter une étape",
+    "recalculating": "Nouveau calcul…",
+    "google": "Voir sur Google",
+    "error": "Impossible d’ajouter l’étape. Le trajet précédent est conservé."
+  },
+  "progress": {
+    "title": "Ma contribution à la communauté",
+    "points": "points",
+    "routes": "Trajets terminés",
+    "activity": "{{reports}} signalements vérifiés · {{contributions}} contributions",
+    "threshold": "{{count}} trajets",
+    "next": "{{current}} / {{target}} trajets pour {{badge}}",
+    "loading": "Chargement de la progression…",
+    "unavailable": "Impossible de charger la progression. Réessayez plus tard.",
+    "completed": "Trajet terminé !",
+    "unlocked": "Nouveau badge",
+    "continue": "Continuer",
+    "finish_error": "Impossible de confirmer l’arrivée. Une position récente à destination et un trajet d’au moins 100 m et 30 secondes sont nécessaires. Vous pouvez réessayer.",
+    "retry": "Réessayer",
+    "close": "Fermer",
+    "badges": {
+      "welcome": "Bienvenue",
+      "first_steps": "Premiers pas",
+      "explorer": "Explorateur",
+      "contributor": "Contributeur",
+      "reference": "Référence",
+      "advanced": "Niveau avancé",
+      "superior": "Niveau supérieur"
+    },
+    "environment": "Impact estimé enregistré",
+    "estimate": "Estimation indicative : 0,12 kg de CO₂ par km à pied ou à vélo par rapport à un trajet équivalent en voiture. Inclut l’historique enregistré. Ce ne sont pas des crédits carbone."
+  },
+  "location_freshness": {
+    "updated": "Dernière position : {{time}} · il y a {{minutes}} min",
+    "live": "En direct",
+    "last_seen": "Vu {{time}}"
+  },
+  "tracking": {
+    "title": "Localisation en arrière-plan",
+    "ready": "Service actif · autorisation Toujours",
+    "limited": "Suivi limité",
+    "checking": "Vérification…",
+    "unavailable": "Impossible de vérifier le service",
+    "permission": "Autorisation de localisation",
+    "always": "Toujours",
+    "not_always": "Toujours non activé",
+    "instructions": "Dans Réglages iPhone → RedCarpet → Position, sélectionnez Toujours et activez Position exacte. Gardez la localisation du système activée.",
+    "pending": "{{count}} positions en attente",
+    "upload": "Dernier envoi confirmé : {{time}}",
+    "upload_error": "Le dernier envoi a échoué. Un nouvel essai aura lieu au retour de la connexion."
   }
 }

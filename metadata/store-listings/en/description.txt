@@ -1,0 +1,14 @@
+Move with RedCarpet. Bring your journeys, contacts and available incident information together in one app.
+
+Smart Routes
+Choose Safe Route to prioritize RedCarpet’s safety criteria or Fast Route to prioritize travel time.
+
+During navigation, explore businesses near your route and add a stop while keeping your original destination.
+
+Share your location with your contacts and check when the latest position was received. Background tracking requires your consent and relevant permissions; it depends on your device, connectivity and system restrictions.
+
+Use SOS to alert your contacts when you need support.
+
+View your contribution in GreenCarpet, with points and badges for completed routes and verified participation.
+
+Data and feature availability may vary. RedCarpet does not guarantee the safety of a route or replace emergency services.

@@ -1,3 +1,4 @@
+import { normalizeNativeLocation } from './locationPayload.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const cors = {
@@ -40,25 +41,7 @@ Deno.serve(async (req) => {
     const raw = body?.location ?? body;
     const list = (Array.isArray(raw) ? raw : [raw]).slice(0, 100);
 
-    const rows = list
-      .filter((l: any) => {
-        const lat = l?.coords?.latitude;
-        const lng = l?.coords?.longitude;
-        return Number.isFinite(lat) && Number.isFinite(lng)
-          && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
-      })
-      .map((l: any) => ({
-        user_id: tok.user_id,
-        lat: l.coords.latitude,
-        lng: l.coords.longitude,
-        accuracy: l.coords.accuracy ?? null,
-        speed: l.coords.speed ?? null,
-        heading: l.coords.heading ?? null,
-        battery_level:
-          l.battery && typeof l.battery.level === 'number'
-            ? Math.round(l.battery.level * 100)
-            : null,
-      }));
+    const rows = list.map((location: any) => normalizeNativeLocation(location, tok.user_id)).filter(Boolean);
 
     if (rows.length > 0) {
       const { error } = await admin.from('locations').insert(rows);

@@ -1,0 +1,14 @@
+Muévete con RedCarpet. Reúne tus recorridos, tus contactos y las incidencias disponibles en una misma aplicación.
+
+Rutas Inteligentes
+Elige Ruta Segura para priorizar los criterios de seguridad de RedCarpet o Ruta Rápida para priorizar el tiempo de recorrido.
+
+Durante la navegación, consulta comercios próximos al recorrido y añade una parada manteniendo tu destino.
+
+Comparte tu ubicación con tus contactos y consulta cuándo se recibió la última posición. El seguimiento en segundo plano requiere tu consentimiento y los permisos correspondientes; depende del dispositivo, la conexión y las restricciones del sistema.
+
+Accede al SOS para avisar a tus contactos cuando necesites apoyo.
+
+Consulta tu aporte en GreenCarpet, los puntos y las insignias por rutas completadas y participación verificada.
+
+La disponibilidad de datos y funciones puede variar. RedCarpet no garantiza la seguridad de un recorrido ni sustituye a los servicios de emergencia.

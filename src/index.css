@@ -35,8 +35,68 @@
   text-size-adjust: 100%;
 }
 
+html, body, #root {
+  min-width: 100%;
+  min-height: 100%;
+  min-height: 100dvh;
+  background: #070707;
+}
+
 body {
-  @apply bg-background-light dark:bg-background-dark text-slate-900 dark:text-white font-medium;
+  @apply text-slate-900 dark:text-white font-medium;
+  margin: 0;
+  overscroll-behavior: none;
+}
+
+html.app-loader-active,
+body.app-loader-active { background: #070707 !important; }
+body.app-loader-active .redcarpet-bottom-nav {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+.redcarpet-app-loader {
+  position: fixed; inset: 0; z-index: 2147483647;
+  width: 100vw; height: 100vh; height: 100dvh;
+  overflow: hidden; background: #070707 !important; isolation: isolate;
+  display: grid; place-items: center;
+}
+.redcarpet-loader-aura {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  aspect-ratio: 1; pointer-events: none; will-change: transform, opacity;
+}
+.redcarpet-loader-aura-outer {
+  width: min(94vw, 610px); border-radius: 38% 46% 42% 45%;
+  background: rgba(255,49,49,.018); animation: redcarpet-loader-aura 3.4s ease-in-out infinite;
+}
+.redcarpet-loader-aura-middle {
+  width: min(70vw, 450px); border-radius: 44% 38% 46% 40%;
+  background: rgba(255,49,49,.027); animation: redcarpet-loader-aura 2.8s ease-in-out -.7s infinite reverse;
+}
+.redcarpet-loader-aura-inner {
+  width: min(48vw, 310px); border-radius: 40% 46% 38% 45%;
+  background: rgba(255,49,49,.04); box-shadow: 0 0 90px rgba(255,49,49,.055);
+  animation: redcarpet-loader-aura 2.25s ease-in-out -.25s infinite;
+}
+.redcarpet-loader-logo-shell {
+  position: relative; z-index: 1; width: 108px; height: 108px;
+  border: 1px solid rgba(255,49,49,.27); border-radius: 31px;
+  display: grid; place-items: center; background: rgba(255,49,49,.025);
+  box-shadow: 0 18px 60px rgba(255,49,49,.2), inset 0 0 22px rgba(255,49,49,.045);
+  animation: redcarpet-loader-logo 1.9s ease-in-out infinite;
+}
+.redcarpet-loader-logo {
+  width: 78px; height: 78px; object-fit: contain;
+  filter: drop-shadow(0 10px 16px rgba(255,49,49,.25));
+}
+@keyframes redcarpet-loader-aura {
+  0%, 100% { transform: scale(.96) rotate(-2deg); opacity: .72; }
+  50% { transform: scale(1.045) rotate(2deg); opacity: 1; }
+}
+@keyframes redcarpet-loader-logo {
+  0%, 100% { transform: translateY(0) scale(.985); filter: brightness(.97); }
+  50% { transform: translateY(-2px) scale(1.025); filter: brightness(1.05); }
 }
 
 /* Capacitor dibuja bajo la barra de estado. Estas utilidades usan el área
@@ -70,6 +130,7 @@ h1, h2, h3, .font-display {
 }
 
 /* SOS Mode Transparency for Native Camera Preview */
+html.sos-mode-active,
 body.sos-mode-active, 
 body.sos-mode-active #root, 
 body.sos-mode-active .ion-page,
@@ -151,4 +212,12 @@ input, select, textarea, .input-base {
 /* Hide Mapbox default top-left control group to fix notch overlap */
 .mapboxgl-ctrl-top-left .mapboxgl-ctrl-group {
   display: none !important;
+}
+@keyframes sos-marker-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.animate-sos-float {
+  animation: sos-marker-float 2.2s ease-in-out infinite;
 }

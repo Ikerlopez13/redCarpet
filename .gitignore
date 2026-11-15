@@ -43,3 +43,5 @@ SubscriptionKey_*.p8
 google-services.json
 GoogleService-Info.plist
 supabase/.temp/
+.vercel
+.env*

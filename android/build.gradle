@@ -21,6 +21,24 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Repos maven LOCALES con los AAR de Transistor (tslocationmanager /
+        // TSBackgroundFetch). El setup Android de Transistor los exige a mano; sin
+        // ellos el plugin no compila ("package com.transistorsoft.xms.g.common does
+        // not exist"). Se apunta a la carpeta libs dentro de node_modules.
+        maven { url "${rootProject.projectDir}/../node_modules/@transistorsoft/capacitor-background-geolocation/android/libs" }
+        maven { url "${rootProject.projectDir}/../node_modules/@transistorsoft/capacitor-background-fetch/android/libs" }
+        // HMS (Huawei) — dependencia opcional de ubicación de Transistor.
+        maven { url 'https://developer.huawei.com/repo/' }
+    }
+    // El plugin declara tslocationmanager con version:'+', que ahora resuelve a
+    // 4.6.0 desde mavenCentral — pero el plugin 6.1.5 fue compilado contra 3.6.4
+    // (el AAR que empaqueta, con el paquete com.transistorsoft.xms.g.*). La 4.x
+    // reestructuró ese paquete → no compila. Fijamos 3.6.4, que es la que casa.
+    configurations.all {
+        resolutionStrategy {
+            force 'com.transistorsoft:tslocationmanager:3.6.4'
+            force 'com.transistorsoft:tslocationmanager-v21:3.6.4'
+        }
     }
 }
 

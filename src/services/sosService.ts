@@ -2,6 +2,7 @@ import { supabase } from './supabaseClient';
 import type { SOSAlert } from './database.types';
 import { VoiceRecorder } from 'capacitor-voice-recorder';
 import { Capacitor } from '@capacitor/core';
+import { DualCameraSOS } from './dualCameraSOS';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -24,7 +25,12 @@ let recordedChunks: Blob[] = [];
 let activeStream: MediaStream | null = null;
 
 // Native CameraPreview
+let videoStartedAt = 0;
+let audioStartedAt = 0;
 let videoRecordPromise: Promise<any> | null = null;
+let dualCameraActive = false;
+let fallbackCameraActive = false;
+let previewStartPromise: Promise<boolean> | null = null;
 
 // Chunk loop
 interface ChunkLoop {
@@ -84,13 +90,58 @@ function b64ToBlob(b64: string, mime: string): Blob {
 
 // ─── Camera preview ──────────────────────────────────────────────────────────
 
-export async function startSOSPreview(options: { position?: 'front' | 'rear' } = {}): Promise<boolean> {
-    if (!Capacitor.isNativePlatform()) return false;
-    try {
-        const { CameraPreview } = await import('@capacitor-community/camera-preview');
-        const { value: isStarted } = await CameraPreview.isCameraStarted();
-        if (isStarted) return true;
-    } catch {}
+export function startSOSPreview(options: { position?: 'front' | 'rear'; selfieVisible?: boolean } = {}): Promise<boolean> {
+    if (!Capacitor.isNativePlatform()) return Promise.resolve(false);
+    if (dualCameraActive) {
+        return DualCameraSOS.refreshPreview()
+            .then(async ({ frontVisible }) => {
+                if (options.selfieVisible !== undefined) {
+                    await DualCameraSOS.setSelfieVisible({ visible: options.selfieVisible });
+                }
+                return frontVisible;
+            })
+            .catch(() => true);
+    }
+    if (fallbackCameraActive) return Promise.resolve(true);
+    // The hold gesture and SOS screen can request the camera a few milliseconds
+    // apart. They must share one startup: two AVCaptureMultiCamSession instances
+    // compete for the same cameras and leave the preview black.
+    if (previewStartPromise) {
+        return previewStartPromise.then(async success => {
+            if (success && options.selfieVisible !== undefined && dualCameraActive) {
+                await DualCameraSOS.setSelfieVisible({ visible: options.selfieVisible });
+            }
+            return success;
+        });
+    }
+    previewStartPromise = startSOSPreviewOnce(options).finally(() => {
+        previewStartPromise = null;
+    });
+    return previewStartPromise;
+}
+
+async function startSOSPreviewOnce(options: { position?: 'front' | 'rear'; selfieVisible?: boolean } = {}): Promise<boolean> {
+    if (Capacitor.getPlatform() === 'ios') {
+        try {
+            const { supported } = await DualCameraSOS.isSupported();
+            if (supported) {
+                await _withTimeout(DualCameraSOS.start({ selfieVisible: options.selfieVisible ?? true }), 5000, 'DualCameraSOS.start');
+                dualCameraActive = true;
+                return true;
+            }
+        } catch (err) {
+            console.warn('[SOS] Dual camera unavailable; using rear camera fallback:', err);
+            dualCameraActive = false;
+            // A failed MultiCam start can leave native capture state visible to
+            // CameraPreview as "started" even though it owns no usable preview.
+            // Tear down any residue before creating the fallback session.
+            try {
+                const { CameraPreview } = await import('@capacitor-community/camera-preview');
+                await CameraPreview.stop();
+            } catch {}
+            fallbackCameraActive = false;
+        }
+    }
     const positions = [options.position || 'rear', 'front'];
     for (const position of positions) {
         try {
@@ -109,6 +160,7 @@ export async function startSOSPreview(options: { position?: 'front' | 'rear' } =
                 width: window.innerWidth,
                 height: window.innerHeight,
             }), 4000, 'CameraPreview.start');
+            fallbackCameraActive = true;
             return true;
         } catch (err) {
             console.warn('[SOS] Camera preview failed for', position, err);
@@ -119,10 +171,30 @@ export async function startSOSPreview(options: { position?: 'front' | 'rear' } =
 
 export async function stopSOSPreview() {
     if (!Capacitor.isNativePlatform()) return;
+    // If cancellation happens while the hardware is warming up, wait for that
+    // single startup to settle and then tear it down cleanly.
+    if (previewStartPromise) {
+        try { await previewStartPromise; } catch {}
+    }
+    if (dualCameraActive) {
+        try { await DualCameraSOS.stop(); } catch {}
+        dualCameraActive = false;
+        return;
+    }
     try {
         const { CameraPreview } = await import('@capacitor-community/camera-preview');
         await CameraPreview.stop();
     } catch {}
+    fallbackCameraActive = false;
+}
+
+export async function setSOSSelfieVisible(visible: boolean): Promise<void> {
+    if (!Capacitor.isNativePlatform() || !dualCameraActive) return;
+    try {
+        await DualCameraSOS.setSelfieVisible({ visible });
+    } catch (err) {
+        console.warn('[SOS] Could not update selfie visibility:', err);
+    }
 }
 
 // ─── Permissions ─────────────────────────────────────────────────────────────
@@ -131,7 +203,7 @@ export async function requestSOSPermissions(): Promise<boolean> {
     if (!Capacitor.isNativePlatform()) return true;
     try {
         const { Camera } = await import('@capacitor/camera');
-        const { Geolocation } = await import('@capacitor/geolocation');
+        const { Geolocation } = await import('./consentedGeolocation');
 
         let cam = await Camera.checkPermissions();
         if (cam.camera !== 'granted') cam = await Camera.requestPermissions({ permissions: ['camera'] });
@@ -204,12 +276,29 @@ export async function captureSOSThumbnail(userId: string, alertId: string): Prom
 
 async function _startRecordingSegment(isPremium: boolean): Promise<boolean> {
     const isNative = Capacitor.isNativePlatform();
+    videoStartedAt = 0; audioStartedAt = 0;
 
     if (isNative) {
+        if (dualCameraActive) {
+            try {
+                await DualCameraSOS.startRecording();
+                videoStartedAt = performance.now();
+                // El audio continúa en una pista separada para preservar la captura
+                // aunque iOS reduzca el presupuesto de la sesión multicámara.
+                try {
+                    const { value: canRecord } = await VoiceRecorder.canDeviceVoiceRecord();
+                    if (canRecord) { await VoiceRecorder.startRecording(); audioStartedAt = performance.now(); }
+                } catch {}
+                return true;
+            } catch (err) {
+                console.warn('[SOS] Dual recording failed to start:', err);
+            }
+        }
         try {
             const { CameraPreview } = await import('@capacitor-community/camera-preview');
             const { value: isStarted } = await CameraPreview.isCameraStarted();
             if (isStarted) {
+                videoStartedAt = performance.now();
                 videoRecordPromise = CameraPreview.startRecordVideo({
                     position: 'rear',
                     storeToFile: true,
@@ -224,6 +313,7 @@ async function _startRecordingSegment(isPremium: boolean): Promise<boolean> {
                         for (let attempt = 0; attempt < 3; attempt++) {
                             try {
                                 await VoiceRecorder.startRecording();
+                                audioStartedAt = performance.now();
                                 break;
                             } catch (e) {
                                 if (attempt === 2) console.error('[SOS] VoiceRecorder no arranca tras 3 intentos:', e);
@@ -291,54 +381,66 @@ async function _stopSegmentAndUpload(
 ): Promise<string[]> {
     if (Capacitor.isNativePlatform()) {
         const paths: string[] = [];
-
-        if (videoRecordPromise) {
-            try {
+        const clips: { path: string; suffix: string }[] = [];
+        // Stop the microphone alongside the cameras, BEFORE network uploads.
+        const audioResult = VoiceRecorder.stopRecording().catch(() => null);
+        try {
+            if (dualCameraActive) {
+                const result = await _withTimeout(DualCameraSOS.stopRecording(), VIDEO_STOP_TIMEOUT_MS, 'DualCameraSOS.stopRecording');
+                if (result.rearPath) clips.push({ path: result.rearPath, suffix: '_rear' });
+                if (result.frontPath) clips.push({ path: result.frontPath, suffix: '_front' });
+            } else if (videoRecordPromise) {
                 const { CameraPreview } = await import('@capacitor-community/camera-preview');
                 await _withTimeout(CameraPreview.stopRecordVideo(), VIDEO_STOP_TIMEOUT_MS, 'stopRecordVideo');
                 const result: any = await _withTimeout(videoRecordPromise, VIDEO_STOP_TIMEOUT_MS, 'videoRecordPromise');
-                videoRecordPromise = null;
-
-                const rawPath: string | undefined = result?.value ?? result;
-                if (!rawPath) throw new Error('Empty video path');
-
-                // Filesystem.readFile quiere la URL file:// COMPLETA; como
-                // fallback probamos la ruta pelada (comportamiento antiguo).
-                const { Filesystem } = await import('@capacitor/filesystem');
-                let file;
+                const path = result?.value ?? result;
+                if (typeof path === 'string' && path) clips.push({ path, suffix: '' });
+            }
+        } catch (error) { console.error('[SOS] Could not finish video:', error); }
+        videoRecordPromise = null;
+        const audio = (await audioResult)?.value;
+        const { Filesystem, Directory } = await import('@capacitor/filesystem');
+        let audioPath: string | undefined;
+        if (audio?.recordDataBase64 && Capacitor.getPlatform() === 'ios' && clips.length) {
+            try {
+                const file = await Filesystem.writeFile({ path: `sos-audio-${crypto.randomUUID()}.m4a`, directory: Directory.Cache, data: audio.recordDataBase64 });
+                audioPath = file.uri;
+            } catch (error) { console.warn('[SOS] Audio retained separately:', error); }
+        }
+        for (const clip of clips) {
+            let uploadPath = clip.path;
+            let combined = false;
+            // The primary movie owns the sound; the selfie remains a silent overlay.
+            if (audioPath && clip.suffix !== '_front') {
                 try {
-                    file = await Filesystem.readFile({ path: rawPath });
-                } catch {
-                    const stripped = rawPath.startsWith('file://') ? rawPath.slice(7) : rawPath;
-                    file = await Filesystem.readFile({ path: stripped });
-                }
-                const blob = b64ToBlob(file.data as string, 'video/mp4');
-
-                const storagePath = `${userId}/${alertId}/chunk_${chunkIdx}.mp4`;
-                const { error } = await supabase.storage.from(VIDEO_BUCKET).upload(storagePath, blob, {
-                    contentType: 'video/mp4', upsert: true,
-                });
+                    const merged = await DualCameraSOS.mergeAudio({ videoPath: clip.path, audioPath,
+                        audioOffsetSeconds: videoStartedAt && audioStartedAt ? Math.max(0, (audioStartedAt - videoStartedAt) / 1000) : 0 });
+                    uploadPath = merged.path;
+                    combined = true;
+                } catch (error) { console.warn('[SOS] Merge failed; retaining original video and audio:', error); }
+            }
+            try {
+                let file;
+                try { file = await Filesystem.readFile({ path: uploadPath }); }
+                catch { file = await Filesystem.readFile({ path: uploadPath.replace(/^file:\/\//, '') }); }
+                const storagePath = `${userId}/${alertId}/chunk_${chunkIdx}${clip.suffix}${combined ? '_withaudio' : ''}.mp4`;
+                const { error } = await supabase.storage.from(VIDEO_BUCKET).upload(storagePath, b64ToBlob(file.data as string, 'video/mp4'), { contentType: 'video/mp4', upsert: true });
                 if (error) throw error;
                 paths.push(storagePath);
-            } catch (err) {
-                console.error('[SOS] Native video chunk upload failed:', err);
-            }
-            videoRecordPromise = null;
+            } catch (error) { console.error('[SOS] Video upload failed:', error); }
+            finally { if (combined) await Filesystem.deleteFile({ path: uploadPath }).catch(() => {}); }
         }
-
-        // Audio del segmento (grabado en paralelo al vídeo, o como único medio si no hay cámara)
-        try {
-            const result = await VoiceRecorder.stopRecording();
-            if (result.value?.recordDataBase64) {
-                const mime = result.value.mimeType || 'audio/aac';
-                const blob = b64ToBlob(result.value.recordDataBase64, mime);
+        if (audioPath) await Filesystem.deleteFile({ path: audioPath }).catch(() => {});
+        // Retain the original microphone evidence, including if merging fails.
+        if (audio?.recordDataBase64) {
+            try {
+                const mime = audio.mimeType || 'audio/aac';
                 const storagePath = `${userId}/${alertId}/chunk_${chunkIdx}.m4a`;
-                const { error } = await supabase.storage.from(VIDEO_BUCKET).upload(storagePath, blob, {
-                    contentType: mime, upsert: true,
-                });
-                if (!error) paths.push(storagePath);
-            }
-        } catch {}
+                const { error } = await supabase.storage.from(VIDEO_BUCKET).upload(storagePath, b64ToBlob(audio.recordDataBase64, mime), { contentType: mime, upsert: true });
+                if (error) throw error;
+                paths.push(storagePath);
+            } catch (error) { console.error('[SOS] Audio upload failed:', error); }
+        }
         return paths;
     }
 
@@ -506,7 +608,7 @@ export async function activateSOS(
     try {
         const position = await (async () => {
             try {
-                const { Geolocation } = await import('@capacitor/geolocation');
+                const { Geolocation } = await import('./consentedGeolocation');
                 return await Promise.race([
                     Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 5000, maximumAge: 10000 }),
                     new Promise<null>(r => setTimeout(() => r(null), 6000)),
@@ -570,7 +672,10 @@ export async function activateSOS(
 }
 
 export async function resolveSOS(alertId: string, status: 'resolved' | 'cancelled' = 'resolved'): Promise<{ error: string | null }> {
-    const { error } = await (supabase.from('sos_alerts') as any).update({ status } as any).eq('id', alertId);
+    const { error } = await (supabase.from('sos_alerts') as any).update({
+        status,
+        resolved_at: new Date().toISOString(),
+    } as any).eq('id', alertId);
     return { error: error?.message ?? null };
 }
 

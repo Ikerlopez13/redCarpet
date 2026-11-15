@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/llegada/assets/:path*", "destination": "/assets/:path*" },
+    { "source": "/llegada/fonts/:path*", "destination": "/fonts/:path*" },
+    { "source": "/llegada/logo.png", "destination": "/logo.png" },
+    { "source": "/llegada/manifest.webmanifest", "destination": "/manifest.webmanifest" },
+    { "source": "/llegada/:token", "destination": "/index.html" }
+  ]
+}

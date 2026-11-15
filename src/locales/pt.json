@@ -420,8 +420,7 @@
     "saved_destinations": "Destinos salvos",
     "safe_route": "Rota Inteligente",
     "smart_desc": "Analisada para a tua tranquilidade",
-    "balanced_route": "Equilibrado",
-    "fast_route": "Mais rápido",
+    "fast_route": "Rota Rápida",
     "caution": "Cuidado",
     "start_nav": "Iniciar navegação",
     "remaining": "restante",
@@ -431,14 +430,14 @@
     "transit_desc": "Paradas de ônibus com alto tráfego e iluminação",
     "safe_desc": "Ruas bem iluminadas e movimentadas",
     "police_presence": "Presença frequente da polícia",
-    "balanced_desc": "Equilíbrio entre segurança e tempo",
     "fast_desc": "Menor tempo estimado",
     "crosses_conflict": "⚠️ Atravessa {{count}} zona(s) de risco",
     "ai_prioritizing": "IA priorizando câmeras e empresas",
     "calculating_dots": "Calculando...",
     "enhanced": "Melhorado",
-    "gate_safe_nav": "Navegação com Rotas Seguras",
-    "gate_unlimited": "Rotas ilimitadas"
+    "gate_safe_nav": "Navegação com Rotas Inteligentes",
+    "gate_unlimited": "Rotas ilimitadas",
+    "feature_title": "Rotas Inteligentes"
   },
   "eula": {
     "title": "Aviso Legal",
@@ -514,7 +513,7 @@
     "clean_energy_desc": "Energia limpa equivalente"
   },
   "navigation": {
-    "loading": "Preparando sua rota segura...",
+    "loading": "Preparando sua rota inteligente...",
     "arrival": "Chegada em {{time}}",
     "finish": "Concluir",
     "continue_straight": "Vá direto",
@@ -877,7 +876,7 @@
     "active_config": "Configuração ativa",
     "danger_zones": "Zonas de perigo",
     "realtime_alerts": "Avisos em tempo real",
-    "safe_routes": "Rotas seguras",
+    "safe_routes": "Rotas Inteligentes",
     "nav_ai": "IA de navegação",
     "contacts": "Contactos",
     "manage_circle": "Gerir círculo",
@@ -895,7 +894,7 @@
     "price": "Preço",
     "most_popular": "Mais popular",
     "coverage_spain": "Cobertura em toda a Espanha",
-    "f_routes_unlimited": "Rotas seguras ilimitadas",
+    "f_routes_unlimited": "Rotas Inteligentes ilimitadas",
     "f_priority": "Prioridade total em rotas e segurança",
     "f_sos": "SOS avançado",
     "f_smart_alerts": "Alertas inteligentes",
@@ -1067,5 +1066,67 @@
     "sub_terms_annual": "Premium Anual: renova anualmente",
     "sub_terms_72h": "Passe 72h: compra única (não renova)",
     "sub_terms_manage": "A renovação gere-se nas Definições da conta. Cancela quando quiseres antes da renovação."
+  },
+  "location_disclosure": {
+    "foreground_title": "A tua localização no RedCarpet",
+    "background_title": "Localização com a aplicação fechada",
+    "foreground_body": "O RedCarpet acede à tua localização precisa para te mostrar no mapa, calcular percursos e juntar a tua posição aos alertas SOS. Recolhe e envia a localização para os seus servidores para a partilhar com o teu círculo de confiança e os contactos que escolheres para alertas e percursos partilhados.",
+    "background_body": "O RedCarpet recolhe a tua localização precisa e envia-a para os seus servidores para atualizar a tua posição no círculo de confiança, nos alertas SOS e nos percursos partilhados, mesmo quando a aplicação está fechada ou não está em utilização.",
+    "foreground_control": "Podes continuar sem aceitar. As funções que precisam da localização não estarão disponíveis. Podes retirar a permissão nas Definições do dispositivo.",
+    "background_control": "O acompanhamento em segundo plano continua enquanto mantiveres a sessão iniciada e a permissão de localização, mesmo sem um percurso ativo. Podes pará-lo terminando a sessão no RedCarpet ou retirando a permissão nas Definições. Se recusares, não ativaremos este acompanhamento.",
+    "accept": "Aceitar e continuar",
+    "decline": "Agora não"
+  },
+  "route_stops": {
+    "add": "Adicionar paragem",
+    "recalculating": "A recalcular…",
+    "google": "Ver no Google",
+    "error": "Não foi possível adicionar a paragem. O percurso anterior mantém-se."
+  },
+  "progress": {
+    "title": "O meu contributo para a comunidade",
+    "points": "pontos",
+    "routes": "Percursos concluídos",
+    "activity": "{{reports}} alertas verificados · {{contributions}} contributos",
+    "threshold": "{{count}} percursos",
+    "next": "{{current}} / {{target}} percursos para {{badge}}",
+    "loading": "A carregar progresso…",
+    "unavailable": "Não foi possível carregar o progresso. Tente mais tarde.",
+    "completed": "Percurso concluído!",
+    "unlocked": "Novo distintivo",
+    "continue": "Continuar",
+    "finish_error": "Não foi possível confirmar a chegada. É necessária uma localização recente no destino e um percurso de pelo menos 100 m e 30 segundos. Pode tentar novamente.",
+    "retry": "Tentar novamente",
+    "close": "Fechar",
+    "badges": {
+      "welcome": "Boas-vindas",
+      "first_steps": "Primeiros passos",
+      "explorer": "Explorador",
+      "contributor": "Colaborador",
+      "reference": "Referência",
+      "advanced": "Nível avançado",
+      "superior": "Nível superior"
+    },
+    "environment": "Impacto estimado registado",
+    "estimate": "Estimativa indicativa: 0,12 kg de CO₂ por km a pé ou de bicicleta face a um trajeto equivalente de carro. Inclui o histórico registado. Não são créditos de carbono."
+  },
+  "location_freshness": {
+    "updated": "Última localização: {{time}} · há {{minutes}} min",
+    "live": "Ao vivo",
+    "last_seen": "Visto {{time}}"
+  },
+  "tracking": {
+    "title": "Localização em segundo plano",
+    "ready": "Serviço ativo · permissão Sempre",
+    "limited": "Seguimento limitado",
+    "checking": "A verificar…",
+    "unavailable": "Não foi possível verificar o serviço",
+    "permission": "Permissão de localização",
+    "always": "Sempre",
+    "not_always": "Sempre não está ativo",
+    "instructions": "Em Definições do iPhone → RedCarpet → Localização, selecione Sempre e ative Localização exata. Mantenha a localização do sistema ativa.",
+    "pending": "{{count}} posições pendentes",
+    "upload": "Último envio confirmado: {{time}}",
+    "upload_error": "O último envio falhou. Será repetido quando a ligação regressar."
   }
 }

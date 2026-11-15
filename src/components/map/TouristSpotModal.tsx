@@ -46,11 +46,11 @@ export const TouristSpotModal: React.FC<Props> = ({ spot, onClose }) => {
 
                 {/* Cabecera */}
                 <div className="flex items-center gap-4 mb-5">
-                    <div className="size-14 rounded-2xl bg-violet-500 flex items-center justify-center shrink-0 shadow-lg shadow-violet-500/30">
-                        <Landmark size={26} className="text-white" />
+                    <div className="size-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                        <Landmark size={26} className="text-white/80" />
                     </div>
                     <div className="min-w-0">
-                        <span className="text-[9px] font-black uppercase tracking-widest text-violet-400">Lugar turístico · Lleida</span>
+                        <span className="text-[9px] font-black uppercase tracking-widest text-white/40">Lugar turístico · Lleida</span>
                         <h3 className="text-xl font-black italic uppercase tracking-tighter text-white truncate">{spot.name}</h3>
                         <p className="text-[11px] text-white/40 font-bold uppercase tracking-wider">{CATEGORY_LABEL[spot.category]}</p>
                     </div>
@@ -64,7 +64,7 @@ export const TouristSpotModal: React.FC<Props> = ({ spot, onClose }) => {
                 {/* Acción: cómo llegar */}
                 <button
                     onClick={directions}
-                    className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-violet-500 text-white font-bold hover:bg-violet-600 active:scale-95 transition-all shadow-lg shadow-violet-500/30"
+                    className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-white/10 border border-white/15 text-white font-bold hover:bg-white/15 active:scale-95 transition-all"
                 >
                     <Navigation size={18} />
                     <span className="text-sm uppercase tracking-wider">{t('bizcard.directions', 'Cómo llegar')}</span>

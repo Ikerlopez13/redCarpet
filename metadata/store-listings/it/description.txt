@@ -1,0 +1,14 @@
+Muoviti con RedCarpet. Riunisci percorsi, contatti e informazioni disponibili sulle segnalazioni in un’unica app.
+
+Percorsi Intelligenti
+Scegli Percorso Sicuro per dare priorità ai criteri di sicurezza di RedCarpet o Percorso Rapido per dare priorità al tempo di percorrenza.
+
+Durante la navigazione, consulta le attività vicine al percorso e aggiungi una tappa mantenendo la destinazione originale.
+
+Condividi la posizione con i tuoi contatti e controlla quando è stata ricevuta l’ultima posizione. Il monitoraggio in background richiede il tuo consenso e le autorizzazioni appropriate; dipende dal dispositivo, dalla connessione e dalle restrizioni del sistema.
+
+Usa SOS per avvisare i tuoi contatti quando hai bisogno di supporto.
+
+Consulta il tuo contributo in GreenCarpet, con punti e badge per percorsi completati e partecipazione verificata.
+
+La disponibilità di dati e funzioni può variare. RedCarpet non garantisce la sicurezza di un percorso e non sostituisce i servizi di emergenza.

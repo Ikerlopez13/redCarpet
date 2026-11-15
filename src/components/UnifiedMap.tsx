@@ -1,4 +1,5 @@
-import React, { useCallback, useState, useEffect, useRef } from 'react';
+import type { RouteType } from '../config/routeTypes';
+import React, { useCallback, useState, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
 import Map, { NavigationControl, GeolocateControl, Marker, Source, Layer, type MapRef } from 'react-map-gl/mapbox';
@@ -11,17 +12,13 @@ import { TransitLayer } from './map/TransitMarkers';
 import { POILayer } from './map/POIMarker';
 import { SafeZones } from './map/SafeZone';
 import { AuthorityAlerts } from './map/AuthorityAlerts';
-import { BusinessMarkers } from './map/BusinessMarkers';
 import { BusinessDetailModal, type BusinessListing } from './map/BusinessDetailModal';
-import { TouristMarkers } from './map/TouristMarkers';
-import { TouristSpotModal } from './map/TouristSpotModal';
-import type { TouristSpot } from '../data/lleidaTouristSpots';
 import { LOCATIONS } from '../services/directionsService';
 import { getNearbyBusStops, getNearbyMetroStations, type BusStop, type MetroStation } from '../services/tmbService';
 import { getNearbyPOIs, type POI } from '../services/poiService';
 import { getSafeZones, type SafeZone } from '../services/locationService';
 import { track as trackMapboxSpend } from '../services/mapboxBudget';
-import { Geolocation } from '@capacitor/geolocation';
+import { Geolocation } from '../services/consentedGeolocation';
 import { Preferences } from '@capacitor/preferences';
 import { supabase } from '../services/supabaseClient';
 import type { DangerZone as IncidenceZone } from '../services/database.types';
@@ -64,7 +61,7 @@ interface UnifiedMapProps {
     onPOIClick?: (poi: POI) => void;
     onMemberClick?: (memberId: string) => void;
     transportMode?: 'walking' | 'cycling' | 'transit' | 'driving';
-    selectedRoute?: 'safe' | 'fast' | null;
+    selectedRoute?: RouteType | null;
     routeGeometry?: RouteGeometry;
     origin?: { lat: number; lng: number };
     destination?: { lat: number; lng: number };
@@ -168,7 +165,6 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
     const [pois, setPois] = useState<POI[]>([]);
     const [incidenceZones, setIncidenceZones] = useState<any[]>([]);
     const [selectedBusiness, setSelectedBusiness] = useState<BusinessListing | null>(null);
-    const [selectedSpot, setSelectedSpot] = useState<TouristSpot | null>(null);
     const [safeZones, setSafeZones] = useState<SafeZone[]>([]);
     const [is3D, setIs3D] = useState(false);
     const [userLocation, setUserLocation] = useState<{ lat: number, lng: number } | null>(null);
@@ -312,6 +308,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
     // Auto trigger geolocation and custom watch on load
     useEffect(() => {
         let watchId: string | null = null;
+        let disposed = false;
 
         const initLocation = async () => {
             try {
@@ -344,6 +341,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                 }
 
                 // Continuous real-time location updates for the map display only
+                if (disposed) return;
                 watchId = await Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, async (pos) => {
                     if (pos) {
                         const { latitude, longitude } = pos.coords;
@@ -351,6 +349,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                         await Preferences.set({ key: 'LAST_KNOWN_LOCATION', value: JSON.stringify({ lat: latitude, lng: longitude }) });
                     }
                 });
+                if (disposed && watchId) { await Geolocation.clearWatch({ id: watchId }); watchId = null; }
             } catch (e) {
                 console.error("Permission request or location error:", e);
             }
@@ -359,6 +358,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
         initLocation();
 
         return () => {
+            disposed = true;
             if (watchId) {
                 Geolocation.clearWatch({ id: watchId });
             }
@@ -528,11 +528,8 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                     <POILayer pois={pois} onPOIClick={onPOIClick} />
                 )}
 
-                {/* Negocios destacados — pin dorado (se encogen al desampliar) */}
-                <BusinessMarkers zoom={viewState.zoom} onBusinessClick={setSelectedBusiness} />
-
-                {/* Puntos turísticos de la ciudad de Lleida (solo al ampliar) */}
-                <TouristMarkers zoom={viewState.zoom} onSpotClick={setSelectedSpot} />
+                {/* Negocios destacados — pin dorado. Solo aparecen cuando hay
+                    una ruta activa y quedan cerca de su trazado (no permanentes). */}
 
                 {/* Route Lines from Directions API */}
                 {showRoutes && routeGeometry && (
@@ -601,12 +598,14 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
 
 
             {/* Navigation & Location Controls — alineado bajo el stack de botones
-                (campana/alerta/ajustes) con el mismo gap-3. El stack arranca en
-                top-[120px]; 3 botones size-14 (56px) + gap-3 (12px) dejan el
+                (campana/alerta/ajustes) con el mismo gap-3. El stack de Home
+                arranca en env(safe-area-inset-top)+120px, así que este botón usa
+                el MISMO inset (si no, en móviles con notch se solapaba con el de
+                ajustar SOS). 3 botones size-14 (56px) + gap-3 (12px) dejan el
                 siguiente hueco en 120 + 3×(56+12) = 324px. */}
             <div className={clsx(
                 "absolute z-30 pointer-events-auto flex flex-col gap-3",
-                compactLocationControl ? "top-3 right-3" : "top-[324px] right-4"
+                compactLocationControl ? "top-3 right-3" : "top-[calc(env(safe-area-inset-top)+324px)] right-4"
             )}>
                 <button
                     onClick={recenterToUser}
@@ -632,7 +631,6 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
 
             {/* Ficha del negocio al tocar su pin */}
             <BusinessDetailModal business={selectedBusiness} onClose={() => setSelectedBusiness(null)} />
-            <TouristSpotModal spot={selectedSpot} onClose={() => setSelectedSpot(null)} />
         </div>
     );
 };

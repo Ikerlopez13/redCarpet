@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>RedCarpet × Repsol — Smart Mobility for Festivals</title>
+<meta name="description" content="Demo · Movilidad inteligente y llegadas sostenibles para festivales. Caso BBK Live." />
+<link rel="icon" href="../logo.png" />
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --primary:#FF3131; --repsol:#F57C00; --bg:#0b0b0d; --bg2:#141217;
+    --card:#1a1216; --card2:#211922; --line:rgba(255,255,255,.08);
+    --txt:#f4f4f5; --mut:#a1a1aa; --green:#22c55e; --yellow:#eab308; --orange:#ff9800; --red:#f44336;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:'Inter',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .ms{font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;line-height:1;vertical-align:middle;-webkit-font-feature-settings:'liga';font-feature-settings:'liga'}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:460px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:84px;overflow:hidden}
+  @media(min-width:900px){ .wrap{max-width:1180px;padding-bottom:0} }
+  header{position:sticky;top:0;z-index:40;background:rgba(11,11,13,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px}
+  header img{width:30px;height:30px;border-radius:7px}
+  header .ttl{font-weight:800;font-size:15px;letter-spacing:-.2px}
+  header .sub{font-size:11px;color:var(--mut);font-weight:500}
+  .badge-demo{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--repsol);border:1px solid rgba(245,124,0,.4);background:rgba(245,124,0,.1);padding:4px 8px;border-radius:999px;text-transform:uppercase}
+  .deskgrid{display:block}
+  @media(min-width:900px){
+    .wrap{padding-bottom:0}
+    .deskgrid{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 56px)}
+    .sidebar{display:flex!important;flex-direction:column;border-right:1px solid var(--line);padding:16px 10px;gap:4px;position:sticky;top:56px;height:calc(100vh - 56px)}
+    .sidebar .navitem{flex-direction:row;gap:12px;align-items:center;padding:11px 14px;border-radius:12px;font-size:14px}
+    .sidebar .navitem .ms{font-size:22px}
+    .bottomnav{display:none!important}
+  }
+  .sidebar{display:none}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  section.block{padding:16px}
+  .h2{font-size:18px;font-weight:800;letter-spacing:-.3px;margin:2px 0 2px}
+  .lead{font-size:12.5px;color:var(--mut);margin:0 0 14px;line-height:1.5}
+  .eyebrow{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--repsol);margin-bottom:6px}
+  #map{width:100%;height:46vh;min-height:320px}
+  @media(min-width:900px){#map{height:58vh;border-radius:16px}}
+  .mapwrap{position:relative}
+  .map-overlay{position:absolute;left:12px;top:12px;right:12px;z-index:5;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+  .chip{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;padding:7px 11px;border-radius:999px;background:rgba(20,18,23,.88);backdrop-filter:blur(8px);border:1px solid var(--line);width:max-content}
+  .chip.g{border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.14);color:#aaf3c4}
+  .chip.o{border-color:rgba(245,124,0,.5);background:rgba(245,124,0,.14);color:#ffd7a8}
+  .legend{position:absolute;right:12px;bottom:12px;z-index:5;background:rgba(20,18,23,.9);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:10.5px;display:flex;flex-direction:column;gap:5px}
+  .legend .row{display:flex;align-items:center;gap:7px}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  @media(min-width:900px){.grid4d{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.grid2d{display:grid;grid-template-columns:1fr 1fr;gap:16px}}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .kpi .v{font-size:25px;font-weight:900;letter-spacing:-1px}
+  .kpi .l{font-size:11px;color:var(--mut);margin-top:2px}
+  .kpi .d{font-size:11px;font-weight:700;margin-top:6px}
+  .up{color:var(--green)}
+  .step-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+  .step-row:last-child{border:none}
+  .step-row .num{width:26px;height:26px;border-radius:999px;background:rgba(245,124,0,.15);color:var(--repsol);font-weight:800;font-size:13px;display:grid;place-items:center;flex:none}
+  .step-row .t{font-weight:700;font-size:13px}
+  .step-row .m{font-size:11.5px;color:var(--mut);margin-top:2px}
+  .pill{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+  .pill.g{background:rgba(34,197,94,.15);color:#8df0b0}
+  .pill.o{background:rgba(255,152,0,.15);color:#ffd79a}
+  .pill.r{background:rgba(244,67,54,.15);color:#ffb3ad}
+  .pill.b{background:rgba(59,130,246,.15);color:#a9c9ff}
+  .pill.gr{background:rgba(161,161,170,.15);color:#d4d4d8}
+  .alt{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .alt:last-child{border:none}
+  .alt .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;font-size:20px}
+  .alt .nm{font-weight:700;font-size:13px}
+  .alt .me{font-size:11px;color:var(--mut);margin-top:2px}
+  .alt .rt{margin-left:auto;text-align:right}
+  .alt .rt b{font-size:14px}
+  .alt .rt span{font-size:10.5px;color:var(--mut);display:block}
+
+  /* GreenCarpet pass */
+  .pass{background:linear-gradient(150deg,#0f3b24,#0a2a19 55%,#0b0b0d);border:1px solid rgba(34,197,94,.4);border-radius:22px;padding:20px;position:relative;overflow:hidden;margin-bottom:14px}
+  .pass:before{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;background:radial-gradient(circle,rgba(34,197,94,.35),transparent 70%)}
+  .pass .top{display:flex;align-items:center;gap:10px;position:relative}
+  .pass .leaf{width:46px;height:46px;border-radius:14px;background:rgba(34,197,94,.2);display:grid;place-items:center;font-size:26px;color:#8df0b0}
+  .pass .big{font-size:40px;font-weight:900;letter-spacing:-1.5px;margin:14px 0 2px;color:#fff}
+  .pass .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;position:relative}
+  .pass .cell .l{font-size:10.5px;color:#9fe8bd;text-transform:uppercase;letter-spacing:.5px}
+  .pass .cell .v{font-size:15px;font-weight:800;margin-top:2px}
+  .pass .verified{position:absolute;right:16px;top:16px;font-size:10px;font-weight:700;color:#8df0b0;border:1px solid rgba(34,197,94,.4);padding:3px 8px;border-radius:999px}
+  .ring{--p:0;width:92px;height:92px;border-radius:50%;background:conic-gradient(var(--green) calc(var(--p)*1%),rgba(255,255,255,.08) 0);display:grid;place-items:center;flex:none}
+  .ring .inner{width:70px;height:70px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center}
+  .badge-xp{display:flex;gap:8px;flex-wrap:wrap}
+  .xp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:11px;display:flex;align-items:center;gap:6px}
+
+  .toolbar{display:flex;gap:8px;padding:10px 16px 2px;overflow-x:auto;scrollbar-width:none}
+  .toolbar::-webkit-scrollbar{display:none}
+  .seldrop{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:12px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}
+  .daychip{flex:none;font-size:12px;font-weight:700;padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+  .daychip.on{background:var(--repsol);color:#fff;border-color:var(--repsol)}
+
+  .fest{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .fest .logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:none;font-weight:800}
+  .fest .nm{font-weight:800;font-size:13.5px}
+  .fest .ci{font-size:11px;color:var(--mut)}
+  .fest .ind{display:flex;gap:10px;margin-top:5px;font-size:10.5px;color:var(--mut);flex-wrap:wrap}
+  .fest .rt{margin-left:auto;text-align:right;flex:none}
+  .segmented{display:flex;gap:6px;padding:10px 16px 2px}
+  .segmented button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-weight:700;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:6px}
+  .segmented button.on{background:rgba(245,124,0,.14);border-color:var(--repsol);color:#fff}
+  .palette{display:none;gap:10px;padding:10px 16px 2px;overflow-x:auto;scrollbar-width:none}
+  .palette::-webkit-scrollbar{display:none}
+  .palette.show{display:flex}
+  .pcat{flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;width:60px;font-size:10px;font-weight:600;color:var(--mut);background:none}
+  .pcat .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:22px;border:2px solid transparent;transition:border-color .15s}
+  .pcat.on{color:#fff}
+  .pcat.on .ico{border-color:#fff}
+
+  .bottomnav{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(11,11,13,.94);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;max-width:460px;margin:0 auto;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+  .navitem{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;color:var(--mut);font-size:10px;font-weight:600}
+  .navitem .ms{font-size:23px}
+  .navitem.on{color:var(--repsol)}
+  .fab{position:fixed;right:16px;bottom:96px;z-index:60;background:var(--repsol);color:#fff;border-radius:999px;padding:12px 16px;font-weight:800;font-size:13px;display:flex;align-items:center;gap:7px;box-shadow:0 10px 30px rgba(245,124,0,.4)}
+  @media(min-width:900px){.fab{bottom:24px;right:24px}}
+  .sheet{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);display:none;align-items:flex-end;justify-content:center}
+  .sheet.open{display:flex}
+  .sheet .inner{background:var(--card2);border:1px solid var(--line);border-top-left-radius:22px;border-top-right-radius:22px;width:100%;max-width:460px;padding:20px 20px calc(24px + env(safe-area-inset-bottom));animation:up .3s ease}
+  @media(min-width:900px){.sheet{align-items:center}.sheet .inner{border-radius:22px;max-width:440px}}
+  @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .steps{display:flex;gap:6px;margin-bottom:14px}
+  .steps i{height:4px;border-radius:3px;flex:1;background:var(--line)}
+  .steps i.on{background:var(--repsol)}
+  .stepicon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:26px;margin-bottom:12px}
+  .sheet h3{margin:0 0 6px;font-size:19px;font-weight:800}
+  .sheet p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.55}
+  .sheet .btns{display:flex;gap:10px;margin-top:20px}
+  .btn{flex:1;text-align:center;padding:13px;border-radius:13px;font-weight:700;font-size:14px}
+  .btn.primary{background:var(--repsol);color:#fff}
+  .btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--mut)}
+  .note{font-size:10.5px;color:#71717a;padding:4px 16px 2px;display:flex;align-items:center;gap:5px}
+  .phoneframe{padding:0}
+  @media(min-width:900px){.phoneframe{max-width:390px;margin:16px auto;border:1px solid var(--line);border-radius:28px;overflow:hidden}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="../logo.png" alt="RedCarpet" />
+    <div>
+      <div class="ttl">RedCarpet <span style="color:var(--mut);font-weight:600">×</span> Repsol</div>
+      <div class="sub">Smart Mobility for Festivals · Green Arrivals</div>
+    </div>
+    <span class="badge-demo">Demo</span>
+  </header>
+
+  <div class="deskgrid">
+    <nav class="sidebar" id="sidebar"></nav>
+    <div class="content">
+
+      <!-- ============ 1 · FESTIVAL (app asistente) ============ -->
+      <div class="panel active" id="p-festival">
+        <div class="mapwrap">
+          <div id="map"></div>
+          <div class="map-overlay">
+            <span class="chip o"><span class="ms">festival</span> BBK Live · Kobetamendi, Bilbao</span>
+            <span class="chip g"><span class="ms">directions_walk</span> Parada de lanzadera a 19 min a pie</span>
+          </div>
+          <div class="legend">
+            <div class="row"><span class="dot" style="background:#22c55e"></span> Ruta a pie</div>
+            <div class="row"><span class="dot" style="background:#F57C00"></span> Lanzadera HVO</div>
+            <div class="row"><span class="dot" style="background:#3b82f6"></span> Recinto festival</div>
+          </div>
+        </div>
+        <div class="note"><span class="ms" style="font-size:13px">info</span> Datos de demostración. Rutas calculadas sobre la red real de calles de Bilbao.</div>
+
+        <div class="segmented">
+          <button id="seg-llegar" class="on" onclick="setMode('llegar',this)"><span class="ms" style="font-size:16px">directions</span> Cómo llegar</button>
+          <button id="seg-recinto" onclick="setMode('recinto',this)"><span class="ms" style="font-size:16px">festival</span> Dentro del recinto</button>
+        </div>
+        <div class="palette" id="palette"></div>
+        <div class="note" id="recinto-hint" style="display:none"><span class="ms" style="font-size:13px">touch_app</span> Elige una categoría y toca el mapa para añadir un punto.</div>
+
+        <section class="block">
+          <div class="eyebrow">Ruta Inteligente · tu llegada sostenible</div>
+          <div class="card" style="border-color:rgba(34,197,94,.3)">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:44px;height:44px;border-radius:12px;background:rgba(34,197,94,.15);display:grid;place-items:center;font-size:24px;color:#8df0b0"><span class="ms">eco</span></div>
+              <div><div style="font-weight:800;font-size:14px">Recomendado: anda + lanzadera HVO</div><div style="font-size:11.5px;color:var(--mut);margin-top:2px">1,6 km a pie → lanzadera · evita el coche privado</div></div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:12px">
+              <div class="kpi" style="flex:1;padding:10px"><div class="v" style="font-size:18px">~31 min</div><div class="l">Tiempo total al recinto</div></div>
+              <div class="kpi" style="flex:1;padding:10px"><div class="v" style="font-size:18px;color:#8df0b0">4,8 kg</div><div class="l">CO₂ evitado vs. coche</div></div>
+            </div>
+          </div>
+
+          <div class="eyebrow">Itinerario</div>
+          <div class="card">
+            <div class="step-row"><div class="num"><span class="ms" style="font-size:15px">my_location</span></div><div><div class="t">Tu ubicación · Pl. Moyúa</div><div class="m">Punto de partida</div></div></div>
+            <div class="step-row"><div class="num">1</div><div><div class="t">Anda hasta la parada San Mamés</div><div class="m">1,6 km · 19 min · ruta llana y segura</div></div><span class="pill g" style="margin-left:auto">A pie</span></div>
+            <div class="step-row"><div class="num">2</div><div><div class="t">Lanzadera oficial HVO → Kobetamendi</div><div class="m">2,2 km · 9 min · salidas cada 10 min</div></div><span class="pill o" style="margin-left:auto">Lanzadera</span></div>
+            <div class="step-row"><div class="num"><span class="ms" style="font-size:15px">sports_score</span></div><div><div class="t">Llegada al recinto BBK Live</div><div class="m">Acreditación GreenCarpet automática</div></div></div>
+          </div>
+
+          <div class="eyebrow">Alternativas de transporte</div>
+          <div class="card">
+            <div class="alt"><div class="ic" style="background:rgba(245,124,0,.15);color:#ffd79a"><span class="ms">directions_bus</span></div><div><div class="nm">Lanzadera HVO oficial</div><div class="me">Recomendada · menor huella</div></div><div class="rt"><b>31 min</b><span>4,8 kg CO₂ ahorro</span></div></div>
+            <div class="alt"><div class="ic" style="background:rgba(59,130,246,.15);color:#a9c9ff"><span class="ms">tram</span></div><div><div class="nm">Metro + bus urbano</div><div class="me">Transporte público</div></div><div class="rt"><b>44 min</b><span>3,9 kg CO₂ ahorro</span></div></div>
+            <div class="alt"><div class="ic" style="background:rgba(34,197,94,.15);color:#8df0b0"><span class="ms">directions_walk</span></div><div><div class="nm">A pie (completo)</div><div class="me">5,8 km · subida final</div></div><div class="rt"><b>78 min</b><span>5,5 kg CO₂ ahorro</span></div></div>
+            <div class="alt"><div class="ic" style="background:rgba(244,67,54,.12);color:#ffb3ad"><span class="ms">directions_car</span></div><div><div class="nm">Coche privado</div><div class="me">Sin parking · no recomendado</div></div><div class="rt"><b>—</b><span style="color:#ffb3ad">+ emisiones</span></div></div>
+          </div>
+
+          <div class="card" style="background:linear-gradient(135deg,rgba(245,124,0,.12),transparent);border-color:rgba(245,124,0,.3)">
+            <div style="display:flex;align-items:center;gap:10px"><span class="ms" style="color:var(--repsol);font-size:22px">nightlife</span><div><div style="font-weight:800;font-size:13.5px">Al acabar los conciertos</div><div style="font-size:11.5px;color:var(--mut);margin-top:2px">RedCarpet te guía del escenario a tu parada de vuelta y te avisa de la próxima salida de lanzadera. Botón activo a partir de las 23:30.</div></div></div>
+            <button class="btn primary" style="margin-top:12px;max-width:220px" onclick="go('festival')">Ver ruta de vuelta</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============ 2 · GREENCARPET ============ -->
+      <div class="panel" id="p-green">
+        <section class="block">
+          <div class="eyebrow">GreenCarpet · acreditación de llegada sostenible</div>
+          <div class="pass">
+            <div class="verified"><span class="ms" style="font-size:12px">verified</span> Verificado</div>
+            <div class="top">
+              <div class="leaf"><span class="ms">eco</span></div>
+              <div><div style="font-size:12px;color:#9fe8bd;font-weight:700">LLEGADA SOSTENIBLE · BBK LIVE 2026</div><div style="font-size:16px;font-weight:800;color:#fff">Jon A. · Acreditación #GC-4821</div></div>
+            </div>
+            <div class="big">4,8 kg CO₂</div>
+            <div style="font-size:12px;color:#9fe8bd;position:relative">evitados frente a llegar en coche privado</div>
+            <div class="grid">
+              <div class="cell"><div class="l">Medio utilizado</div><div class="v">🚌 Lanzadera HVO + a pie</div></div>
+              <div class="cell"><div class="l">Distancia sostenible</div><div class="v">3,8 km</div></div>
+              <div class="cell"><div class="l">Escenario de referencia</div><div class="v">Coche 1 ocupante</div></div>
+              <div class="cell"><div class="l">Nivel GreenCarpet</div><div class="v">🌿 Oro</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:16px">
+              <div class="ring" style="--p:78"><div class="inner"><div><div style="font-size:20px;font-weight:900">78</div><div style="font-size:9px;color:var(--mut)">GreenScore</div></div></div></div>
+              <div>
+                <div style="font-weight:800;font-size:14px">Tu impacto este festival</div>
+                <div style="font-size:11.5px;color:var(--mut);margin-top:4px;line-height:1.5">3 llegadas sostenibles acreditadas · equivale a <b style="color:#8df0b0">12 km</b> sin coche y <b style="color:#8df0b0">14,4 kg</b> de CO₂ evitados.</div>
+              </div>
+            </div>
+            <div class="badge-xp" style="margin-top:14px">
+              <div class="xp"><span class="ms" style="color:#ffd79a;font-size:16px">military_tech</span> Early Walker</div>
+              <div class="xp"><span class="ms" style="color:#8df0b0;font-size:16px">forest</span> −10 kg CO₂</div>
+              <div class="xp"><span class="ms" style="color:#a9c9ff;font-size:16px">groups</span> Top 15% asistentes</div>
+            </div>
+          </div>
+
+          <div class="eyebrow">Canjea tu compromiso</div>
+          <div class="grid2">
+            <div class="card" style="margin:0;text-align:center"><div class="ms" style="font-size:26px;color:var(--repsol)">local_bar</div><div style="font-size:12px;font-weight:700;margin-top:6px">Consumición</div><div style="font-size:10.5px;color:var(--mut)">120 GreenPoints</div></div>
+            <div class="card" style="margin:0;text-align:center"><div class="ms" style="font-size:26px;color:var(--repsol)">confirmation_number</div><div style="font-size:12px;font-weight:700;margin-top:6px">Sorteo abono 2027</div><div style="font-size:10.5px;color:var(--mut)">Participas al acreditar</div></div>
+          </div>
+          <div class="note"><span class="ms" style="font-size:13px">science</span> Emisiones y datos simulados, con fines ilustrativos. Factor de referencia editable por Repsol.</div>
+        </section>
+      </div>
+
+      <!-- ============ 3 · DASHBOARD REPSOL ============ -->
+      <div class="panel" id="p-panel">
+        <section class="block" style="padding-bottom:4px">
+          <div class="eyebrow">Repsol · Mobility & Environmental Impact</div>
+          <h2 class="h2">Dashboard de movilidad sostenible</h2>
+          <p class="lead">Cómo llegan los asistentes, uso de las lanzaderas e impacto ambiental estimado. <b style="color:var(--repsol)">Datos de demostración.</b></p>
+        </section>
+        <div class="toolbar">
+          <div class="seldrop"><span class="ms" style="font-size:16px;color:var(--repsol)">festival</span> BBK Live 2026 <span class="ms" style="font-size:16px;color:var(--mut)">expand_more</span></div>
+          <button class="daychip on" onclick="setDay('tot',this)">Total</button>
+          <button class="daychip" onclick="setDay('j',this)">Jueves</button>
+          <button class="daychip" onclick="setDay('v',this)">Viernes</button>
+          <button class="daychip" onclick="setDay('s',this)">Sábado</button>
+        </div>
+
+        <section class="block" style="padding-top:10px">
+          <div class="grid4d grid2" style="gap:10px">
+            <div class="kpi"><div class="v" id="k-users">18.400</div><div class="l">Asistentes con RedCarpet</div><div class="d up">▲ 23% vs. edición anterior</div></div>
+            <div class="kpi"><div class="v" id="k-routes">11.250</div><div class="l">Rutas a paradas consultadas</div><div class="d up">▲ 31%</div></div>
+            <div class="kpi"><div class="v" id="k-coll">7.900</div><div class="l">Dirigidos a transporte colectivo</div><div class="d up">▲ 19%</div></div>
+            <div class="kpi"><div class="v" style="color:#8df0b0" id="k-co2">62 t</div><div class="l">CO₂ evitado (estimado)</div><div class="d up">▲ 27%</div></div>
+          </div>
+
+          <div class="grid2d" style="margin-top:12px">
+            <div class="card"><div class="eyebrow" style="margin-bottom:10px">Distribución de llegadas por medio</div><canvas id="c1" height="150"></canvas></div>
+            <div class="card"><div class="eyebrow" style="margin-bottom:10px">Uso de lanzaderas durante el festival</div><canvas id="c2" height="150"></canvas></div>
+            <div class="card"><div class="eyebrow" style="margin-bottom:10px">Comparativa de escenarios · CO₂ (t)</div><canvas id="c3" height="150"></canvas></div>
+            <div class="card"><div class="eyebrow" style="margin-bottom:10px">Participación en GreenCarpet</div><canvas id="c4" height="150"></canvas></div>
+          </div>
+
+          <div class="grid2" style="margin-top:12px">
+            <div class="kpi" style="background:linear-gradient(135deg,rgba(34,197,94,.14),transparent)"><div class="ms" style="color:#8df0b0;font-size:22px">trending_down</div><div class="v" style="font-size:22px">−38%</div><div class="l">Emisiones vs. escenario sin RedCarpet</div></div>
+            <div class="kpi" style="background:linear-gradient(135deg,rgba(245,124,0,.12),transparent)"><div class="ms" style="color:var(--repsol);font-size:22px">directions_bus</div><div class="v" style="font-size:22px">+41%</div><div class="l">Ocupación de lanzaderas</div></div>
+          </div>
+          <div class="note"><span class="ms" style="font-size:13px">lock</span> Métricas agregadas y anonimizadas. Permiten evaluar el piloto sin tratar datos personales.</div>
+        </section>
+      </div>
+
+      <!-- ============ 4 · ESCALABILIDAD FESTIVALES ============ -->
+      <div class="panel" id="p-festivals">
+        <section class="block" style="padding-bottom:4px">
+          <div class="eyebrow">Escalabilidad · un modelo, +80 festivales</div>
+          <h2 class="h2">La misma plataforma, configurada por evento</h2>
+          <p class="lead">No es una solución aislada para BBK Live: se configura y replica en cada festival donde Repsol tiene presencia, sin desarrollar nada nuevo ni hardware específico.</p>
+
+          <div class="card" style="background:linear-gradient(135deg,rgba(245,124,0,.12),transparent);border-color:rgba(245,124,0,.3)">
+            <div style="font-weight:800;font-size:13px;margin-bottom:10px">Vista consolidada <span class="pill o" style="margin-left:6px">Demo</span></div>
+            <div class="grid2" style="gap:10px">
+              <div><div style="font-size:24px;font-weight:900">84</div><div style="font-size:10.5px;color:var(--mut)">Festivales en cartera</div></div>
+              <div><div style="font-size:24px;font-weight:900">312</div><div style="font-size:10.5px;color:var(--mut)">Paradas de lanzadera</div></div>
+              <div><div style="font-size:24px;font-weight:900">1,2 M</div><div style="font-size:10.5px;color:var(--mut)">Asistentes alcanzables</div></div>
+              <div><div style="font-size:24px;font-weight:900;color:#8df0b0">940 t</div><div style="font-size:10.5px;color:var(--mut)">CO₂ evitado estimado/año</div></div>
+            </div>
+          </div>
+        </section>
+        <div class="toolbar">
+          <button class="daychip on">Todos</button>
+          <button class="daychip">Configurados</button>
+          <button class="daychip">En configuración</button>
+          <button class="daychip">Pendientes</button>
+        </div>
+        <section class="block" style="padding-top:10px" id="fest-list"></section>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /deskgrid -->
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <button class="fab" onclick="openTour()"><span class="ms">play_circle</span> Caso completo</button>
+  <div class="sheet" id="sheet">
+    <div class="inner">
+      <div class="steps" id="steps"></div>
+      <div class="stepicon" id="step-ic"></div>
+      <h3 id="step-t"></h3>
+      <p id="step-p"></p>
+      <div class="btns">
+        <button class="btn ghost" onclick="closeTour()">Cerrar</button>
+        <button class="btn primary" id="step-next" onclick="nextStep()">Siguiente</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+mapboxgl.accessToken='pk.eyJ1IjoicmVkY2FycGV0YXBwIiwiYSI6ImNtbDN5M2p5ejBwN2wzbnF0ZWxkc2JmcTAifQ.3HJu2P8A3mYgO6LdTCgOvw';
+
+/* ---------- NAV ---------- */
+const NAV=[
+  {id:'festival',icon:'festival',label:'Festival'},
+  {id:'green',icon:'eco',label:'GreenCarpet'},
+  {id:'panel',icon:'analytics',label:'Dashboard'},
+  {id:'festivals',icon:'stadium',label:'Festivales'},
+];
+function buildNav(){
+  const bn=document.getElementById('bottomnav'), sb=document.getElementById('sidebar');
+  NAV.forEach(n=>{
+    const h=`<button class="navitem" data-t="${n.id}" onclick="go('${n.id}')"><span class="ms">${n.icon}</span>${n.label}</button>`;
+    bn.insertAdjacentHTML('beforeend',h); sb.insertAdjacentHTML('beforeend',h);
+  });
+}
+function go(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('p-'+id).classList.add('active');
+  document.querySelectorAll('.navitem').forEach(n=>n.classList.toggle('on',n.dataset.t===id));
+  window.scrollTo({top:0,behavior:'instant'});
+  if(id==='festival'&&map) setTimeout(()=>map.resize(),60);
+  if(id==='panel') initCharts();
+}
+
+/* ---------- MAP (Bilbao / BBK Live) ---------- */
+const DIR=(wp,prof)=>`https://api.mapbox.com/directions/v5/mapbox/${prof}/${wp.map(p=>p.join(',')).join(';')}?geometries=geojson&overview=full&access_token=${mapboxgl.accessToken}`;
+async function fetchRoute(wp,prof='walking'){ try{ const r=await fetch(DIR(wp,prof)); const j=await r.json(); if(j.routes&&j.routes[0]) return j.routes[0].geometry.coordinates; }catch(e){} return wp; }
+const userLoc=[-2.9340,43.2640], stopLoc=[-2.9490,43.2612], festLoc=[-2.9600,43.2588];
+let map;
+// ---- Mapeo del recinto: categorías de puntos ----
+const CATS={
+  turistico:{l:'Punto turístico',ic:'photo_camera',c:'#FF3131'},
+  baile:{l:'Escenario / baile',ic:'music_note',c:'#8b5cf6'},
+  comida:{l:'Venta de comida',ic:'restaurant',c:'#F57C00'},
+  bebida:{l:'Barra / bebidas',ic:'local_bar',c:'#eab308'},
+  lila:{l:'Punto Lila',ic:'diversity_3',c:'#d946ef'},
+  salud:{l:'Cruz Roja',ic:'medical_services',c:'#f44336'},
+  agua:{l:'Punto de agua',ic:'water_drop',c:'#3b82f6'},
+  aseo:{l:'Aseos',ic:'wc',c:'#9ca3af'},
+  info:{l:'Punto Info',ic:'info',c:'#06b6d4'},
+  lanzadera:{l:'Lanzadera / acceso',ic:'directions_bus',c:'#F57C00'},
+  carga:{l:'Carga de móvil',ic:'battery_charging_full',c:'#22c55e'},
+  green:{l:'GreenCarpet / reciclaje',ic:'recycling',c:'#16a34a'},
+};
+const FESTIVAL_POIS=[
+  {k:'baile',ll:[-2.9606,43.2593],n:'Escenario Principal'},
+  {k:'baile',ll:[-2.9576,43.2584],n:'Escenario Bosque'},
+  {k:'comida',ll:[-2.9596,43.2582],n:'Food Trucks'},
+  {k:'bebida',ll:[-2.9589,43.2590],n:'Barra central'},
+  {k:'lila',ll:[-2.9601,43.2587],n:'Punto Lila'},
+  {k:'salud',ll:[-2.9613,43.2588],n:'Cruz Roja'},
+  {k:'agua',ll:[-2.9592,43.2586],n:'Punto de agua'},
+  {k:'aseo',ll:[-2.9583,43.2581],n:'Aseos'},
+  {k:'info',ll:[-2.9609,43.2583],n:'Punto Info'},
+  {k:'lanzadera',ll:[-2.9619,43.2577],n:'Parada lanzadera · Acceso'},
+  {k:'green',ll:[-2.9585,43.2594],n:'Punto GreenCarpet'},
+  {k:'turistico',ll:[-2.9572,43.2591],n:'Mirador de Bilbao'},
+  {k:'carga',ll:[-2.9598,43.2579],n:'Zona de carga de móvil'},
+];
+let mode='llegar', addCat=null, festMarkers=[], routeMarkers=[];
+const ROUTE_LAYERS=['shuttle-cs','shuttle-l','walk-cs','walk-l'];
+async function initMap(){
+  map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[-2.949,43.261],zoom:13.4,attributionControl:false});
+  map.addControl(new mapboxgl.AttributionControl({compact:true}));
+  map.on('load',async()=>{
+    const walk=await fetchRoute([userLoc,stopLoc],'walking');
+    const shuttle=await fetchRoute([stopLoc,festLoc],'driving');
+    // recinto festival
+    map.addSource('recinto',{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[[[-2.9640,43.2600],[-2.9560,43.2605],[-2.9545,43.2570],[-2.9625,43.2565],[-2.9640,43.2600]]]}}});
+    map.addLayer({id:'recinto-f',type:'fill',source:'recinto',paint:{'fill-color':'#3b82f6','fill-opacity':0.18}});
+    map.addLayer({id:'recinto-l',type:'line',source:'recinto',paint:{'line-color':'#3b82f6','line-width':2,'line-dasharray':[2,1]}});
+    // shuttle line
+    map.addSource('shuttle',{type:'geojson',data:line(shuttle)});
+    map.addLayer({id:'shuttle-cs',type:'line',source:'shuttle',paint:{'line-color':'#000','line-width':8,'line-opacity':.3},layout:{'line-cap':'round'}});
+    map.addLayer({id:'shuttle-l',type:'line',source:'shuttle',paint:{'line-color':'#F57C00','line-width':5},layout:{'line-cap':'round'}});
+    // walk line
+    map.addSource('walk',{type:'geojson',data:line(walk)});
+    map.addLayer({id:'walk-cs',type:'line',source:'walk',paint:{'line-color':'#000','line-width':8,'line-opacity':.3},layout:{'line-cap':'round'}});
+    map.addLayer({id:'walk-l',type:'line',source:'walk',paint:{'line-color':'#22c55e','line-width':5,'line-dasharray':[1.2,.9]},layout:{'line-cap':'round'}});
+    // markers del trayecto
+    routeMarkers=[
+      mk(userLoc,'#22c55e','my_location','Tu ubicación'),
+      mk(stopLoc,'#F57C00','directions_bus','Parada lanzadera · San Mamés'),
+      mk(festLoc,'#3b82f6','festival','BBK Live · Kobetamendi')
+    ];
+    // puntos del recinto (ocultos hasta el modo "Dentro del recinto")
+    renderRecinto();
+    // tocar el mapa para añadir un punto (solo en modo recinto)
+    map.on('click',e=>{ if(mode==='recinto'&&addCat) addFestPoint([e.lngLat.lng,e.lngLat.lat],addCat,null,true); });
+    const b=new mapboxgl.LngLatBounds(); [userLoc,stopLoc,festLoc].forEach(c=>b.extend(c)); map.fitBounds(b,{padding:70,duration:0});
+  });
+}
+const line=c=>({type:'Feature',geometry:{type:'LineString',coordinates:c}});
+function mk(ll,color,icon,title){
+  const el=document.createElement('div');
+  el.style.cssText=`width:30px;height:30px;border-radius:50%;background:${color};display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.5);border:2px solid #fff`;
+  el.innerHTML=`<span class="ms" style="font-size:17px;color:#fff">${icon}</span>`;
+  new mapboxgl.Marker(el).setLngLat(ll).setPopup(new mapboxgl.Popup({offset:16,closeButton:false}).setHTML(`<b style="font-family:Inter,Arial;color:#111">${title}</b>`)).addTo(map);
+  return el;
+}
+// ---- Mapeo interactivo del recinto ----
+function festEl(key){
+  const c=CATS[key], el=document.createElement('div');
+  el.style.cssText=`width:26px;height:26px;border-radius:8px;background:${c.c};display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.5);border:2px solid #fff;cursor:pointer`;
+  el.innerHTML=`<span class="ms" style="font-size:15px;color:#fff">${c.ic}</span>`;
+  return el;
+}
+function addFestPoint(ll,key,title,user){
+  const c=CATS[key], el=festEl(key), name=title||c.l;
+  const m=new mapboxgl.Marker(el).setLngLat(ll)
+    .setPopup(new mapboxgl.Popup({offset:14,closeButton:false}).setHTML(`<div style="font-family:Inter,Arial;color:#111"><b>${name}</b><br><span style="font-size:11px;color:#666">${c.l}${user?' · añadido':''}</span></div>`))
+    .addTo(map);
+  el.style.display = mode==='recinto' ? '' : 'none';
+  festMarkers.push(el);
+  if(user) m.togglePopup();
+}
+function renderRecinto(){ FESTIVAL_POIS.forEach(p=>addFestPoint(p.ll,p.k,p.n,false)); }
+function buildPalette(){
+  document.getElementById('palette').innerHTML=Object.entries(CATS).map(([k,c])=>
+    `<button class="pcat" data-k="${k}" onclick="pickCat('${k}',this)"><span class="ico" style="background:${c.c}26;color:${c.c}"><span class="ms">${c.ic}</span></span>${c.l}</button>`).join('');
+}
+function pickCat(k,btn){
+  addCat=k;
+  document.querySelectorAll('.pcat').forEach(p=>p.classList.remove('on')); btn.classList.add('on');
+  if(map) map.getCanvas().style.cursor='crosshair';
+  document.getElementById('recinto-hint').innerHTML='<span class="ms" style="font-size:13px">touch_app</span> Toca el mapa para colocar: <b style="color:#fff">'+CATS[k].l+'</b>';
+}
+function setMode(m,btn){
+  mode=m; addCat=null;
+  document.getElementById('seg-llegar').classList.toggle('on',m==='llegar');
+  document.getElementById('seg-recinto').classList.toggle('on',m==='recinto');
+  const recinto=m==='recinto';
+  ROUTE_LAYERS.forEach(id=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',recinto?'none':'visible'));
+  routeMarkers.forEach(el=>el.style.display=recinto?'none':'');
+  festMarkers.forEach(el=>el.style.display=recinto?'':'none');
+  document.getElementById('palette').classList.toggle('show',recinto);
+  const hint=document.getElementById('recinto-hint');
+  hint.style.display=recinto?'':'none';
+  hint.innerHTML='<span class="ms" style="font-size:13px">touch_app</span> Elige una categoría y toca el mapa para añadir un punto.';
+  document.querySelectorAll('.pcat').forEach(p=>p.classList.remove('on'));
+  if(recinto){
+    map.flyTo({center:festLoc,zoom:15.4,duration:800});
+    const first=document.querySelector('.pcat'); if(first) pickCat(first.dataset.k,first); // categoría activa por defecto
+  } else {
+    map.getCanvas().style.cursor='';
+    const b=new mapboxgl.LngLatBounds(); [userLoc,stopLoc,festLoc].forEach(c=>b.extend(c)); map.fitBounds(b,{padding:70,duration:800});
+  }
+}
+
+/* ---------- DASHBOARD ---------- */
+let chartsReady=false, charts={};
+const DAYDATA={
+  tot:{users:'18.400',routes:'11.250',coll:'7.900',co2:'62 t'},
+  j:{users:'5.200',routes:'3.050',coll:'2.100',co2:'17 t'},
+  v:{users:'6.400',routes:'4.100',coll:'2.850',co2:'22 t'},
+  s:{users:'6.800',routes:'4.100',coll:'2.950',co2:'23 t'},
+};
+function setDay(d,el){
+  document.querySelectorAll('#p-panel .daychip').forEach(c=>c.classList.remove('on')); el.classList.add('on');
+  const v=DAYDATA[d];
+  k('k-users',v.users);k('k-routes',v.routes);k('k-coll',v.coll);k('k-co2',v.co2);
+}
+const k=(id,v)=>document.getElementById(id).textContent=v;
+function initCharts(){
+  if(chartsReady) return; chartsReady=true;
+  Chart.defaults.color='#a1a1aa'; Chart.defaults.font.family='Inter,Arial'; Chart.defaults.font.size=10;
+  const grid={grid:{color:'rgba(255,255,255,.06)'}};
+  new Chart(c1,{type:'doughnut',data:{labels:['Lanzadera HVO','Transporte público','A pie / bici','Coche privado'],datasets:[{data:[42,24,12,22],backgroundColor:['#F57C00','#3b82f6','#22c55e','#f44336'],borderWidth:0}]},options:{cutout:'60%',plugins:{legend:{position:'bottom',labels:{boxWidth:10}}}}});
+  new Chart(c2,{type:'line',data:{labels:['18h','20h','22h','00h','02h','04h'],datasets:[
+    {label:'Jue',data:[220,640,980,540,820,1100],borderColor:'#F57C00',backgroundColor:'rgba(245,124,0,.12)',fill:true,tension:.4},
+    {label:'Vie',data:[260,720,1050,600,900,1240],borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.08)',fill:true,tension:.4}
+  ]},options:{plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},scales:{x:grid,y:grid}}});
+  new Chart(c3,{type:'bar',data:{labels:['Sin RedCarpet','Con RedCarpet'],datasets:[{data:[100,62],backgroundColor:['#f44336','#22c55e'],borderRadius:6}]},options:{plugins:{legend:{display:false}},scales:{x:grid,y:grid}}});
+  new Chart(c4,{type:'bar',data:{labels:['Jue','Vie','Sáb'],datasets:[
+    {label:'Acreditaciones',data:[3200,4100,4400],backgroundColor:'#22c55e',borderRadius:5},
+    {label:'Objetivo',data:[3500,4200,4600],backgroundColor:'rgba(255,255,255,.12)',borderRadius:5}
+  ]},options:{plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},scales:{x:grid,y:grid}}});
+}
+
+/* ---------- FESTIVALS ---------- */
+const FESTS=[
+  {n:'BBK Live',c:'Bilbao',col:'#F57C00',ini:'BBK',st:'Caso principal',stc:'o',par:12,sos:78,co2:'62 t'},
+  {n:'Mad Cool',c:'Madrid',col:'#6366f1',ini:'MC',st:'Configurado',stc:'g',par:18,sos:64,co2:'88 t'},
+  {n:'Sónar',c:'Barcelona',col:'#06b6d4',ini:'SO',st:'Configurado',stc:'g',par:9,sos:71,co2:'41 t'},
+  {n:'Viña Rock',c:'Villarrobledo',col:'#ef4444',ini:'VR',st:'Configurado',stc:'g',par:7,sos:58,co2:'34 t'},
+  {n:'Arenal Sound',c:'Burriana',col:'#f59e0b',ini:'AS',st:'En configuración',stc:'b',par:0,sos:0,co2:'—'},
+  {n:'Resurrection Fest',c:'Viveiro',col:'#8b5cf6',ini:'RF',st:'Configurado',stc:'g',par:6,sos:52,co2:'28 t'},
+  {n:'Cruïlla',c:'Barcelona',col:'#10b981',ini:'CR',st:'En configuración',stc:'b',par:0,sos:0,co2:'—'},
+  {n:'Low Festival',c:'Benidorm',col:'#a1a1aa',ini:'LF',st:'Pendiente',stc:'gr',par:0,sos:0,co2:'—'},
+];
+function renderFests(){
+  document.getElementById('fest-list').innerHTML=FESTS.map(f=>`
+    <div class="fest">
+      <div class="logo" style="background:${f.col}22;color:${f.col}">${f.ini}</div>
+      <div style="min-width:0">
+        <div class="nm">${f.n}</div><div class="ci">${f.c}</div>
+        <div class="ind">${f.par?`<span><span class="ms" style="font-size:12px">pin_drop</span> ${f.par} paradas</span><span><span class="ms" style="font-size:12px">eco</span> ${f.sos}% sostenible</span><span><span class="ms" style="font-size:12px">cloud</span> ${f.co2}</span>`:'<span>Pendiente de rutas y paradas</span>'}</div>
+      </div>
+      <div class="rt"><span class="pill ${f.stc}">${f.st}</span></div>
+    </div>`).join('');
+}
+
+/* ---------- GUIDED TOUR ---------- */
+const TOUR=[
+  {ic:'travel_explore',col:'#F57C00',t:'1 · Abre RedCarpet antes de ir',p:'Jon va al BBK Live. Abre RedCarpet desde Bilbao y la app detecta su ubicación y el recinto de Kobetamendi.',tab:'festival'},
+  {ic:'directions_walk',col:'#22c55e',t:'2 · Le recomienda andar a la parada',p:'En vez del coche, RedCarpet propone caminar 1,6 km (19 min) hasta la parada de lanzadera HVO de San Mamés.',tab:'festival'},
+  {ic:'map',col:'#3b82f6',t:'3 · Consulta la Ruta Inteligente',p:'Ve la ruta a pie paso a paso y la lanzadera oficial hasta el recinto, con salidas cada 10 minutos.',tab:'festival'},
+  {ic:'eco',col:'#22c55e',t:'4 · Llegada sostenible acreditada',p:'Al llegar, GreenCarpet le acredita 4,8 kg de CO₂ evitados vs. coche y le da GreenPoints canjeables.',tab:'green'},
+  {ic:'nightlife',col:'#F57C00',t:'5 · Vuelta a casa al acabar',p:'Tras los conciertos, RedCarpet le guía del escenario a su parada y le avisa de la próxima lanzadera.',tab:'festival'},
+  {ic:'analytics',col:'#F57C00',t:'6 · Repsol ve el impacto agregado',p:'Repsol consulta en su dashboard cómo llegan los asistentes, el uso de lanzaderas y el CO₂ evitado —agregado y anónimo— para todo el festival y escalarlo a +80 eventos.',tab:'panel'},
+];
+let step=0;
+function openTour(){step=0;document.getElementById('sheet').classList.add('open');renderStep();}
+function closeTour(){document.getElementById('sheet').classList.remove('open');}
+function renderStep(){
+  const s=TOUR[step]; go(s.tab);
+  document.getElementById('steps').innerHTML=TOUR.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('');
+  const ic=document.getElementById('step-ic'); ic.textContent=s.ic; ic.className='stepicon ms'; ic.style.background=s.col+'22'; ic.style.color=s.col;
+  document.getElementById('step-t').textContent=s.t;
+  document.getElementById('step-p').textContent=s.p;
+  document.getElementById('step-next').textContent=step===TOUR.length-1?'Terminar':'Siguiente';
+}
+function nextStep(){ if(step<TOUR.length-1){step++;renderStep();} else closeTour(); }
+
+/* ---------- INIT ---------- */
+buildNav(); renderFests(); buildPalette(); initMap();
+</script>
+</body>
+</html>

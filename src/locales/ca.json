@@ -420,8 +420,7 @@
     "saved_destinations": "Destinacions desades",
     "safe_route": "Ruta Intel·ligent",
     "smart_desc": "Analitzada per a la teva tranquil·litat",
-    "balanced_route": "Equilibrada",
-    "fast_route": "Més ràpida",
+    "fast_route": "Ruta Ràpida",
     "caution": "Precaució",
     "start_nav": "Iniciar navegació",
     "remaining": "restants",
@@ -431,14 +430,14 @@
     "transit_desc": "Parades amb alta afluència i il·luminació",
     "safe_desc": "Carrers ben il·luminats i transitats",
     "police_presence": "Presència policial freqüent",
-    "balanced_desc": "Equilibri entre seguretat i temps",
     "fast_desc": "Menor temps estimat",
     "crosses_conflict": "⚠️ Travessa {{count}} zona/es conflictives",
     "ai_prioritizing": "IA prioritzant càmeres i comerços",
     "calculating_dots": "Calculant...",
     "enhanced": "Millorada",
-    "gate_safe_nav": "Navegació amb rutes segures",
-    "gate_unlimited": "Rutes il·limitades"
+    "gate_safe_nav": "Navegació amb rutes intel·ligents",
+    "gate_unlimited": "Rutes il·limitades",
+    "feature_title": "Rutes Intel·ligents"
   },
   "eula": {
     "title": "Avís legal",
@@ -514,7 +513,7 @@
     "clean_energy_desc": "Energia neta equivalent"
   },
   "navigation": {
-    "loading": "Preparant la teva ruta segura...",
+    "loading": "Preparant la teva ruta intel·ligent...",
     "arrival": "Arribada a les {{time}}",
     "finish": "Finalitzar",
     "continue_straight": "Segueix recte",
@@ -877,7 +876,7 @@
     "active_config": "Configuració activa",
     "danger_zones": "Zones de perill",
     "realtime_alerts": "Avisos en temps real",
-    "safe_routes": "Rutes segures",
+    "safe_routes": "Rutes Intel·ligents",
     "nav_ai": "IA de navegació",
     "contacts": "Contactes",
     "manage_circle": "Gestionar cercle",
@@ -895,7 +894,7 @@
     "price": "Preu",
     "most_popular": "Més popular",
     "coverage_spain": "Cobertura a tota Espanya",
-    "f_routes_unlimited": "Rutes segures il·limitades",
+    "f_routes_unlimited": "Rutes Intel·ligents il·limitades",
     "f_priority": "Prioritat total en rutes i seguretat",
     "f_sos": "SOS avançat",
     "f_smart_alerts": "Alertes intel·ligents",
@@ -1067,5 +1066,67 @@
     "sub_terms_annual": "Premium Anual: es renova cada any",
     "sub_terms_72h": "Passi 72h: compra única (no es renova)",
     "sub_terms_manage": "La renovació es gestiona als Ajustos del compte. Cancel·la quan vulguis abans de la renovació."
+  },
+  "location_disclosure": {
+    "foreground_title": "La teva ubicació a RedCarpet",
+    "background_title": "Ubicació amb l’app tancada",
+    "foreground_body": "RedCarpet accedeix a la teva ubicació precisa per mostrar-te al mapa, calcular rutes i adjuntar la teva posició a les alertes SOS. Recull i envia la ubicació als seus servidors per compartir-la amb el teu cercle de confiança i els contactes que triïs per a les alertes i els trajectes compartits.",
+    "background_body": "RedCarpet recull la teva ubicació precisa i l’envia als seus servidors per actualitzar la teva posició al cercle de confiança, les alertes SOS i els trajectes compartits, fins i tot quan l’app està tancada o no s’utilitza.",
+    "foreground_control": "Pots continuar sense acceptar. Les funcions que necessiten ubicació no estaran disponibles. Pots retirar el permís als Ajustos del dispositiu.",
+    "background_control": "El seguiment en segon pla continua mentre mantinguis la sessió iniciada i el permís d’ubicació, encara que no tinguis cap trajecte actiu. Pots aturar-lo tancant la sessió a RedCarpet o retirant el permís d’ubicació als Ajustos. Si no acceptes, no activarem aquest seguiment.",
+    "accept": "Acceptar i continuar",
+    "decline": "Ara no"
+  },
+  "route_stops": {
+    "add": "Afegir parada",
+    "recalculating": "Recalculant…",
+    "google": "Veure a Google",
+    "error": "No s’ha pogut afegir la parada. Es manté la ruta anterior."
+  },
+  "progress": {
+    "title": "La meva aportació a la comunitat",
+    "points": "punts",
+    "routes": "Rutes completades",
+    "activity": "{{reports}} avisos verificats · {{contributions}} aportacions",
+    "threshold": "{{count}} rutes",
+    "next": "{{current}} / {{target}} rutes per a {{badge}}",
+    "loading": "Carregant progrés…",
+    "unavailable": "No s’ha pogut carregar el progrés. Torna-ho a provar més tard.",
+    "completed": "Ruta completada!",
+    "unlocked": "Nova insígnia",
+    "continue": "Continuar",
+    "finish_error": "No s’ha pogut confirmar l’arribada. Cal una ubicació recent al destí i una ruta d’almenys 100 m i 30 segons. Pots tornar-ho a provar.",
+    "retry": "Tornar-ho a provar",
+    "close": "Tancar",
+    "badges": {
+      "welcome": "Benvinguda",
+      "first_steps": "Primers passos",
+      "explorer": "Explorador",
+      "contributor": "Col·laborador",
+      "reference": "Referent",
+      "advanced": "Nivell avançat",
+      "superior": "Nivell superior"
+    },
+    "environment": "Impacte estimat registrat",
+    "estimate": "Estimació orientativa: 0,12 kg de CO₂ per km a peu o amb bicicleta respecte d’un trajecte equivalent en cotxe. Inclou l’historial registrat. No són crèdits de carboni."
+  },
+  "location_freshness": {
+    "updated": "Última ubicació: {{time}} · fa {{minutes}} min",
+    "live": "En directe",
+    "last_seen": "Vist {{time}}"
+  },
+  "tracking": {
+    "title": "Ubicació en segon pla",
+    "ready": "Servei actiu · permís Sempre",
+    "limited": "Seguiment limitat",
+    "checking": "Comprovant…",
+    "unavailable": "No s’ha pogut comprovar el servei",
+    "permission": "Permís d’ubicació",
+    "always": "Sempre",
+    "not_always": "No està en Sempre",
+    "instructions": "A Configuració de l’iPhone → RedCarpet → Localització, selecciona Sempre i activa Ubicació precisa. Mantén la localització del sistema activada.",
+    "pending": "{{count}} posicions pendents d’enviar",
+    "upload": "Últim enviament confirmat: {{time}}",
+    "upload_error": "L’últim enviament ha fallat. Es tornarà a intentar quan es recuperi la connexió."
   }
 }

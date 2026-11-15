@@ -2,6 +2,7 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import { MobileShell } from './components/layout/MobileShell';
+import { AppLoader } from './components/layout/AppLoader';
 import { AuthProvider } from './contexts/AuthContext';
 import { SOSProvider } from './contexts/SOSContext';
 import { useSOS } from './contexts/SOSContext.base';
@@ -38,6 +39,7 @@ const SOSActivePage = lazy(() => import('./pages/SOSActivePage').then(m => ({ de
 const Security = lazy(() => import('./pages/Security').then(m => ({ default: m.Security })));
 const WidgetsPage = lazy(() => import('./pages/WidgetsPage').then(m => ({ default: m.WidgetsPage })));
 const BusinessSpotlight = lazy(() => import('./pages/BusinessSpotlight').then(m => ({ default: m.BusinessSpotlight })));
+const PublicJourney = lazy(() => import('./pages/PublicJourney').then(m => ({ default: m.PublicJourney })));
 
 // Authorities dashboard (València sandbox) — web-only, own layout/auth guard
 const DashboardLayout = lazy(() => import('./dashboard/DashboardLayout'));
@@ -47,28 +49,8 @@ const DashboardAlerts = lazy(() => import('./dashboard/AlertsManager'));
 const DashboardStats = lazy(() => import('./dashboard/StatsPanel'));
 const DashboardAudit = lazy(() => import('./dashboard/AuditLogPage'));
 
-// Generic Loading Screen
-const PageLoader = () => {
-    const [show, setShow] = useState(false);
-
-    useEffect(() => {
-        const timer = setTimeout(() => setShow(true), 1000);
-        return () => clearTimeout(timer);
-    }, []);
-
-    if (!show) return null;
-
-    return (
-        <div className="flex items-center justify-center h-full w-full bg-background-dark min-h-[400px]">
-            <div className="relative animate-pulse flex items-center justify-center">
-                <div className="absolute inset-0 bg-red-600 blur-2xl opacity-20 rounded-full scale-150"></div>
-                <img src="/logo.png" alt="Loading" className="w-16 h-auto object-contain relative z-10 drop-shadow-2xl" />
-            </div>
-        </div>
-    );
-};
-
 import { ForceUpdateGate } from './components/ForceUpdateGate';
+import { LocationDisclosure } from './components/LocationDisclosure';
 import { PermissionsPrimer } from './components/PermissionsPrimer';
 import { useAuth } from './contexts/AuthContext';
 
@@ -87,7 +69,8 @@ const GlobalModals = () => {
         setIsConfigured
     } = useSOS() as any;
 
-    const isExcludedPage = ['/onboarding', '/login', '/privacy', '/terms', '/eula'].includes(location.pathname);
+    const isExcludedPage = ['/onboarding', '/login', '/privacy', '/terms', '/eula'].includes(location.pathname)
+        || location.pathname.startsWith('/llegada/');
     const isOnboardingComplete = localStorage.getItem('onboarding_complete') === 'true';
     const isConfigCompleted = localStorage.getItem('sos_config_completed') === 'true';
 
@@ -159,9 +142,12 @@ function App() {
                     <SOSProvider>
                         <DeepLinkHandler />
                         <GlobalModals />
+                        <LocationDisclosure />
                         <PermissionsPrimer />
-                        <Suspense fallback={<PageLoader />}>
+                        <Suspense fallback={<AppLoader />}>
                             <Routes>
+                                {/* Public journey links intentionally work without login or app install. */}
+                                <Route path="/llegada/:token" element={<PublicJourney />} />
                                 {/* Authorities dashboard — outside the mobile shell */}
                                 <Route path="/dashboard/login" element={<DashboardLogin />} />
                                 <Route path="/dashboard" element={<DashboardLayout />}>

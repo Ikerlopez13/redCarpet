@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ca" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>RedCarpet × Diputació de Barcelona — Smart Climate Routes</title>
+<meta name="description" content="Demo · Smart Climate Routes + Mobility Intelligence per a la xarxa de rutes turístiques de la província de Barcelona." />
+<link rel="icon" href="../logo.png" />
+
+<!-- Mapbox GL -->
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<!-- Charts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet" />
+
+<style>
+  :root{
+    --primary:#FF3131;
+    --bg:#0b0b0d;
+    --bg2:#141217;
+    --card:#1a1216;
+    --card2:#211922;
+    --line:rgba(255,255,255,.08);
+    --txt:#f4f4f5;
+    --mut:#a1a1aa;
+    --green:#22c55e;
+    --yellow:#eab308;
+    --orange:#ff9800;
+    --red:#f44336;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:'Inter',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .ms{font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;line-height:1;vertical-align:middle;-webkit-font-feature-settings:'liga';font-feature-settings:'liga'}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:460px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:84px;overflow:hidden}
+  @media(min-width:900px){ .wrap{max-width:1180px;padding-bottom:0} }
+
+  /* Header */
+  header{position:sticky;top:0;z-index:40;background:rgba(11,11,13,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px}
+  header img{width:30px;height:30px;border-radius:7px}
+  header .ttl{font-weight:800;font-size:15px;letter-spacing:-.2px}
+  header .sub{font-size:11px;color:var(--mut);font-weight:500}
+  .badge-demo{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--primary);border:1px solid rgba(255,49,49,.4);background:rgba(255,49,49,.08);padding:4px 8px;border-radius:999px;text-transform:uppercase}
+
+  /* Desktop layout */
+  .deskgrid{display:block}
+  @media(min-width:900px){
+    .wrap{padding-bottom:0}
+    .deskgrid{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 56px)}
+    .sidebar{display:flex!important;flex-direction:column;border-right:1px solid var(--line);padding:16px 10px;gap:4px;position:sticky;top:56px;height:calc(100vh - 56px)}
+    .sidebar .navitem{display:flex;flex-direction:row;gap:12px;align-items:center;padding:11px 14px;border-radius:12px;font-size:14px}
+    .sidebar .navitem .ms{font-size:22px}
+    .bottomnav{display:none!important}
+    .content{padding:0}
+  }
+  .sidebar{display:none}
+
+  .content{padding:0 0 0 0}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  section.block{padding:16px}
+  .h2{font-size:18px;font-weight:800;letter-spacing:-.3px;margin:2px 0 2px}
+  .lead{font-size:12.5px;color:var(--mut);margin:0 0 14px;line-height:1.5}
+  .eyebrow{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--primary);margin-bottom:6px}
+
+  /* Map */
+  #map,#map2{width:100%;height:46vh;min-height:320px;border-radius:0}
+  @media(min-width:900px){#map,#map2{height:58vh;border-radius:16px}}
+  .mapwrap{position:relative}
+  .map-overlay{position:absolute;left:12px;top:12px;right:12px;z-index:5;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+  .chip{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;padding:7px 11px;border-radius:999px;background:rgba(20,18,23,.88);backdrop-filter:blur(8px);border:1px solid var(--line);width:max-content}
+  .chip.alert{border-color:rgba(244,67,54,.5);background:rgba(244,67,54,.16);color:#ffd7d3}
+  .chip.warn{border-color:rgba(255,152,0,.5);background:rgba(255,152,0,.15);color:#ffe4bd}
+  .legend{position:absolute;right:12px;bottom:12px;z-index:5;background:rgba(20,18,23,.9);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:10.5px;display:flex;flex-direction:column;gap:5px}
+  .legend .row{display:flex;align-items:center;gap:7px}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+  .toggle-row{display:flex;gap:8px;padding:12px 16px 2px}
+  .tg{flex:1;text-align:center;font-size:12px;font-weight:700;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+  .tg.on{color:#fff;border-color:var(--primary);background:rgba(255,49,49,.14)}
+  .tg .ms{font-size:16px;margin-right:4px}
+
+  /* Cards */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .card.hl{border-color:rgba(255,49,49,.35)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  @media(min-width:900px){.grid4d{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.grid2d{display:grid;grid-template-columns:1fr 1fr;gap:16px}}
+
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .kpi .v{font-size:26px;font-weight:900;letter-spacing:-1px}
+  .kpi .l{font-size:11px;color:var(--mut);margin-top:2px}
+  .kpi .d{font-size:11px;font-weight:700;margin-top:6px}
+  .up{color:var(--green)} .down{color:var(--red)}
+
+  .seg{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .seg:last-child{border-bottom:none}
+  .seg .bar{width:5px;height:38px;border-radius:3px;flex:none}
+  .seg .nm{font-size:13px;font-weight:700}
+  .seg .meta{font-size:11px;color:var(--mut);margin-top:2px}
+  .seg .pct{margin-left:auto;font-size:13px;font-weight:800}
+
+  .pill{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+  .pill.g{background:rgba(34,197,94,.15);color:#8df0b0}
+  .pill.o{background:rgba(255,152,0,.15);color:#ffd79a}
+  .pill.r{background:rgba(244,67,54,.15);color:#ffb3ad}
+  .pill.b{background:rgba(59,130,246,.15);color:#a9c9ff}
+
+  .reco{background:linear-gradient(135deg,rgba(34,197,94,.14),rgba(34,197,94,.03));border:1px solid rgba(34,197,94,.35);border-radius:16px;padding:14px;margin-bottom:12px}
+  .reco .t{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;color:#aaf3c4}
+
+  /* chips categories */
+  .cats{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 12px;scrollbar-width:none}
+  .cats::-webkit-scrollbar{display:none}
+  .cat{flex:none;font-size:12px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);white-space:nowrap;color:var(--mut)}
+  .cat.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+  .routecard{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:12px}
+  .routecard .top{height:92px;background-size:cover;background-position:center;position:relative;display:flex;align-items:flex-end;padding:10px}
+  .routecard .body{padding:12px 14px}
+  .routecard .nm{font-weight:800;font-size:14px}
+  .routecard .mu{font-size:11px;color:var(--mut);margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
+
+  .diagram{display:flex;flex-direction:column;gap:10px}
+  .dbox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);display:flex;align-items:center;gap:12px}
+  .dbox .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none;font-size:20px}
+  .dbox .nm{font-weight:700;font-size:13px}
+  .dbox .de{font-size:11px;color:var(--mut);margin-top:2px}
+  .arrow{display:grid;place-items:center;color:var(--mut)}
+  .arrow .ms{font-size:22px}
+  .center-core{border-color:rgba(255,49,49,.45)!important;background:rgba(255,49,49,.07)!important}
+
+  .sos{background:linear-gradient(135deg,#ff3131,#b91c1c);border-radius:16px;padding:16px;display:flex;align-items:center;gap:14px;margin-bottom:12px}
+  .sos .circle{width:52px;height:52px;border-radius:999px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:26px;flex:none;animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}70%{box-shadow:0 0 0 14px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+
+  .inc{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .inc:last-child{border:none}
+  .inc .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;font-size:18px}
+
+  /* Bottom nav */
+  .bottomnav{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(11,11,13,.94);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;max-width:460px;margin:0 auto;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+  .navitem{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;color:var(--mut);font-size:10px;font-weight:600}
+  .navitem .ms{font-size:23px}
+  .navitem.on{color:var(--primary)}
+
+  /* Guided tour */
+  .fab{position:fixed;right:16px;bottom:96px;z-index:60;background:var(--primary);color:#fff;border-radius:999px;padding:12px 16px;font-weight:800;font-size:13px;display:flex;align-items:center;gap:7px;box-shadow:0 10px 30px rgba(255,49,49,.4)}
+  @media(min-width:900px){.fab{bottom:24px;right:24px}}
+  .sheet{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);display:none;align-items:flex-end;justify-content:center}
+  .sheet.open{display:flex}
+  .sheet .inner{background:var(--card2);border:1px solid var(--line);border-top-left-radius:22px;border-top-right-radius:22px;width:100%;max-width:460px;padding:20px 20px calc(24px + env(safe-area-inset-bottom));animation:up .3s ease}
+  @media(min-width:900px){.sheet{align-items:center}.sheet .inner{border-radius:22px;max-width:440px}}
+  @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .steps{display:flex;gap:6px;margin-bottom:14px}
+  .steps i{height:4px;border-radius:3px;flex:1;background:var(--line)}
+  .steps i.on{background:var(--primary)}
+  .stepicon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:26px;margin-bottom:12px}
+  .sheet h3{margin:0 0 6px;font-size:19px;font-weight:800}
+  .sheet p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.55}
+  .sheet .btns{display:flex;gap:10px;margin-top:20px}
+  .btn{flex:1;text-align:center;padding:13px;border-radius:13px;font-weight:700;font-size:14px}
+  .btn.primary{background:var(--primary);color:#fff}
+  .btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--mut)}
+
+  .note{font-size:10.5px;color:#71717a;padding:4px 16px 2px;display:flex;align-items:center;gap:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <img src="../logo.png" alt="RedCarpet" />
+    <div>
+      <div class="ttl">RedCarpet <span style="color:var(--mut);font-weight:600">×</span> Diputació de Barcelona</div>
+      <div class="sub">Smart Climate Routes · Mobility Intelligence</div>
+    </div>
+    <span class="badge-demo">Demo</span>
+  </header>
+
+  <div class="deskgrid">
+    <!-- SIDEBAR (desktop) -->
+    <nav class="sidebar" id="sidebar"></nav>
+
+    <div class="content">
+      <!-- ============ PANEL 1 · RUTES ============ -->
+      <div class="panel active" id="p-rutes">
+        <div class="mapwrap">
+          <div id="map"></div>
+          <div class="map-overlay">
+            <span class="chip warn" id="chip-heat"><span class="ms">wb_sunny</span> Alerta de calor · 34°C a les 14:00</span>
+            <span class="chip alert" id="chip-fire"><span class="ms">thermostat</span> Illa de calor urbana · Eixample</span>
+          </div>
+          <div class="legend">
+            <div style="font-weight:700;margin-bottom:2px">Confort tèrmic per tram</div>
+            <div class="row"><span class="dot" style="background:var(--green)"></span> Òptim</div>
+            <div class="row"><span class="dot" style="background:var(--yellow)"></span> Bo</div>
+            <div class="row"><span class="dot" style="background:var(--orange)"></span> Moderat</div>
+            <div class="row"><span class="dot" style="background:var(--red)"></span> Desfavorable</div>
+            <div style="height:1px;background:var(--line);margin:3px 0"></div>
+            <div class="row"><span class="dot" style="background:#8b5cf6"></span> Rutes turístiques</div>
+            <div class="row"><span style="width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid #FF3131;display:inline-block"></span> Punts turístics</div>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <button class="tg on" id="tg-orig" onclick="setRoute('orig')"><span class="ms">straighten</span>Ruta original</button>
+          <button class="tg" id="tg-alt" onclick="setRoute('alt')"><span class="ms">park</span>Alternativa ombrívola</button>
+        </div>
+        <div class="note"><span class="ms" style="font-size:13px">info</span> Toca un tram del mapa per veure'n el detall. Dades de demostració.</div>
+
+        <section class="block">
+          <div class="reco" id="reco">
+            <div class="t"><span class="ms">eco</span> Recomanació dinàmica</div>
+            <p class="lead" style="margin:8px 0 0">La <b>ruta pel Passeig de Gràcia</b> supera el llindar de confort cap a les 14:00 (avingudes obertes, poca ombra i illa de calor urbana). RedCarpet recomana una <b>variant per carrers arbrats de l'Eixample</b>: <b>+38% d'ombra</b>, <b>−4,5°C</b> de temperatura percebuda i sense trams en alerta.</p>
+            <button class="btn primary" style="margin-top:12px;max-width:220px" onclick="setRoute('alt')">Veure alternativa recomanada</button>
+          </div>
+
+          <div class="eyebrow">Comparativa d'itineraris</div>
+          <div class="grid2">
+            <div class="card hl">
+              <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">Per avingudes</b><span class="pill r">Desaconsellada</span></div>
+              <div style="font-size:11px;color:var(--mut);margin:8px 0 10px">Original · <span id="dist-orig">…</span> · <span id="dur-orig"></span></div>
+              <div style="display:flex;flex-direction:column;gap:6px;font-size:12px">
+                <div style="display:flex;justify-content:space-between"><span class="mut" style="color:var(--mut)">Confort mitjà</span><b style="color:var(--orange)">52%</b></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">Ombra</span><b>21%</b></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">Temp. percebuda</span><b style="color:var(--red)">37°C</b></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">Trams en alerta</span><b style="color:var(--red)">3</b></div>
+              </div>
+            </div>
+            <div class="card" style="border-color:rgba(34,197,94,.4)">
+              <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">Carrers arbrats</b><span class="pill g">Recomanada</span></div>
+              <div style="font-size:11px;color:var(--mut);margin:8px 0 10px">Alternativa · <span id="dist-alt">…</span> · <span id="dur-alt"></span></div>
+              <div style="display:flex;flex-direction:column;gap:6px;font-size:12px">
+                <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">Confort mitjà</span><b style="color:var(--green)">86%</b></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">Ombra</span><b style="color:var(--green)">59%</b></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">Temp. percebuda</span><b style="color:var(--green)">32°C</b></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">Trams en alerta</span><b style="color:var(--green)">0</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="eyebrow" style="margin-top:16px">Detall per trams <span id="seg-route-name" style="color:var(--mut);text-transform:none;font-weight:600">· ruta costanera</span></div>
+          <div class="card" id="seg-list"></div>
+
+          <div class="eyebrow" style="margin-top:4px">Com es calcula el confort</div>
+          <div class="card">
+            <div class="grid3" style="gap:12px">
+              <div style="text-align:center"><div class="ms" style="font-size:26px;color:#8df0b0">forest</div><div style="font-size:11px;margin-top:4px">Ombra i vegetació</div></div>
+              <div style="text-align:center"><div class="ms" style="font-size:26px;color:#ffd79a">wb_twilight</div><div style="font-size:11px;margin-top:4px">Exposició solar · hora i estació</div></div>
+              <div style="text-align:center"><div class="ms" style="font-size:26px;color:#a9c9ff">thermostat</div><div style="font-size:11px;margin-top:4px">Previsió meteorològica</div></div>
+              <div style="text-align:center"><div class="ms" style="font-size:26px;color:#c4b5fd">terrain</div><div style="font-size:11px;margin-top:4px">Altitud i pendent</div></div>
+              <div style="text-align:center"><div class="ms" style="font-size:26px;color:#ffb3ad">local_fire_department</div><div style="font-size:11px;margin-top:4px">Risc d'incendi</div></div>
+              <div style="text-align:center"><div class="ms" style="font-size:26px;color:#fca5a5">warning</div><div style="font-size:11px;margin-top:4px">Alertes ambientals</div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============ PANEL 2 · INTEGRACIÓ ============ -->
+      <div class="panel" id="p-integracio">
+        <section class="block">
+          <div class="eyebrow">Interoperabilitat</div>
+          <h2 class="h2">Integració amb Geotrek i el visor ESRI</h2>
+          <p class="lead">RedCarpet no substitueix la infraestructura existent: s'hi connecta via API i estàndards oberts. Les rutes de la Diputació continuen gestionant-se a Geotrek i publicant-se al visor ESRI; RedCarpet hi afegeix la capa d'intel·ligència climàtica i de mobilitat.</p>
+        </section>
+
+        <div class="mapwrap">
+          <div id="map2"></div>
+          <div class="map-overlay"><span class="chip"><span class="ms">route</span> Xarxa de rutes turístiques · 1.240 km</span></div>
+        </div>
+        <div class="note"><span class="ms" style="font-size:13px">touch_app</span> Toca una ruta per veure'n els atributs sincronitzats des de Geotrek.</div>
+
+        <section class="block">
+          <div class="card" id="attr-card">
+            <div class="eyebrow" style="margin-bottom:8px">Atributs del tram · <span id="attr-name" style="text-transform:none;color:var(--mut);font-weight:600">Ruta Modernista</span></div>
+            <div class="grid2" style="gap:8px;font-size:12px">
+              <div><span style="color:var(--mut)">Codi Geotrek</span><br><b id="attr-id">TRK-08019-012</b></div>
+              <div><span style="color:var(--mut)">Tipologia</span><br><b>Itinerari urbà</b></div>
+              <div><span style="color:var(--mut)">Dificultat</span><br><b>Fàcil</b></div>
+              <div><span style="color:var(--mut)">Gestor</span><br><b>Diputació de Barcelona</b></div>
+              <div><span style="color:var(--mut)">Superfície</span><br><b>Vorera / asfalt</b></div>
+              <div><span style="color:var(--mut)">Font geomètrica</span><br><b>ESRI ArcGIS · WFS</b></div>
+            </div>
+          </div>
+
+          <div class="eyebrow" style="margin-top:4px">Arquitectura d'integració</div>
+          <div class="diagram">
+            <div class="dbox"><div class="ic" style="background:rgba(59,130,246,.15);color:#a9c9ff"><span class="ms">hiking</span></div><div><div class="nm">Geotrek-admin / Geotrek-rando</div><div class="de">Font de veritat de rutes, trams i senyalització</div></div></div>
+            <div class="dbox"><div class="ic" style="background:rgba(16,185,129,.15);color:#8df0b0"><span class="ms">map</span></div><div><div class="nm">Visor ESRI ArcGIS</div><div class="de">Cartografia oficial · WFS / GeoJSON / REST</div></div></div>
+            <div class="arrow"><span class="ms">sync_alt</span></div>
+            <div class="dbox center-core"><div class="ic" style="background:rgba(255,49,49,.2);color:#ff8f8f"><span class="ms">bolt</span></div><div><div class="nm">RedCarpet Mobility Engine</div><div class="de">Capa climàtica + seguretat + re-ranking de rutes. Llegeix via API, <b>no duplica dades</b>.</div></div></div>
+            <div class="arrow"><span class="ms">arrow_downward</span></div>
+            <div class="grid2" style="gap:10px">
+              <div class="dbox" style="flex-direction:column;align-items:flex-start;gap:6px"><div class="ic" style="background:rgba(255,49,49,.12);color:#ff8f8f"><span class="ms">smartphone</span></div><div class="nm">App ciutadana</div><div class="de" style="margin:0">Multi-municipi, sense una app per poble</div></div>
+              <div class="dbox" style="flex-direction:column;align-items:flex-start;gap:6px"><div class="ic" style="background:rgba(16,185,129,.12);color:#8df0b0"><span class="ms">analytics</span></div><div class="nm">Dashboard Diputació</div><div class="de" style="margin:0">Dades agregades i anonimitzades</div></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <div style="display:flex;gap:10px;align-items:flex-start"><span class="ms" style="color:#8df0b0;font-size:20px">check_circle</span><div style="font-size:12.5px;line-height:1.5"><b>Sense duplicar dades ni crear una app per municipi.</b> RedCarpet consumeix la cartografia oficial via estàndards oberts (OGC WFS, GeoJSON, ArcGIS REST) i hi retorna la capa d'intel·ligència. Cada municipi s'activa com un espai dins la mateixa plataforma provincial.</div></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            <span class="pill b">API REST</span><span class="pill b">OGC WFS</span><span class="pill b">GeoJSON</span><span class="pill b">ArcGIS REST</span><span class="pill b">Geotrek API</span><span class="pill g">Dades obertes</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============ PANEL 3 · INTEL·LIGÈNCIA ============ -->
+      <div class="panel" id="p-intel">
+        <section class="block">
+          <div class="eyebrow">Mobility Intelligence</div>
+          <h2 class="h2">Panell de planificació de la Diputació</h2>
+          <p class="lead">Informació agregada i anonimitzada per entendre els fluxos turístics i millorar la planificació de la xarxa de rutes. <b style="color:var(--primary)">Dades de demostració.</b></p>
+
+          <div class="grid4d grid2" style="gap:10px">
+            <div class="kpi"><div class="v">12.480</div><div class="l">Rutes consultades</div><div class="d up">▲ 18% vs. mes anterior</div></div>
+            <div class="kpi"><div class="v">7.920</div><div class="l">Rutes iniciades</div><div class="d up">▲ 11%</div></div>
+            <div class="kpi"><div class="v">3.140</div><div class="l">Alternatives recomanades</div><div class="d up">▲ 24%</div></div>
+            <div class="kpi"><div class="v">71%</div><div class="l">Alternatives acceptades</div><div class="d up">▲ 6 pts</div></div>
+          </div>
+
+          <div class="grid2d" style="margin-top:12px">
+            <div class="card"><div class="eyebrow" style="margin-bottom:10px">Consultes vs. inici de ruta</div><canvas id="c1" height="150"></canvas></div>
+            <div class="card"><div class="eyebrow" style="margin-bottom:10px">Ús segons confort climàtic</div><canvas id="c2" height="150"></canvas></div>
+            <div class="card"><div class="eyebrow" style="margin-bottom:10px">Zones amb més afluència</div><canvas id="c3" height="150"></canvas></div>
+            <div class="card"><div class="eyebrow" style="margin-bottom:10px">Recomanades vs. acceptades</div><canvas id="c4" height="150"></canvas></div>
+          </div>
+
+          <div class="grid2" style="margin-top:12px">
+            <div class="kpi" style="background:linear-gradient(135deg,rgba(34,197,94,.14),transparent)"><div class="ms" style="color:#8df0b0;font-size:22px">eco</div><div class="v" style="font-size:22px">18,3 t</div><div class="l">CO₂ estalviat · GreenCarpet</div></div>
+            <div class="kpi"><div class="ms" style="color:#ffd79a;font-size:22px">report</div><div class="v" style="font-size:22px">248</div><div class="l">Incidències geolocalitzades</div></div>
+          </div>
+
+          <div class="eyebrow" style="margin-top:14px">Incidències comunicades pels usuaris</div>
+          <div class="card">
+            <div class="inc"><div class="ic" style="background:rgba(244,67,54,.15);color:#ffb3ad"><span class="ms">construction</span></div><div><div style="font-weight:700;font-size:13px">Camí tallat per despreniment</div><div style="font-size:11px;color:var(--mut)">GR-92 · Garraf · fa 2 h · 11 reports</div></div><span class="pill r" style="margin-left:auto">Alta</span></div>
+            <div class="inc"><div class="ic" style="background:rgba(255,152,0,.15);color:#ffd79a"><span class="ms">water_drop</span></div><div><div style="font-weight:700;font-size:13px">Font sense aigua</div><div style="font-size:11px;color:var(--mut)">Montseny · Santa Fe · fa 5 h · 4 reports</div></div><span class="pill o" style="margin-left:auto">Mitjana</span></div>
+            <div class="inc"><div class="ic" style="background:rgba(59,130,246,.15);color:#a9c9ff"><span class="ms">signpost</span></div><div><div style="font-weight:700;font-size:13px">Senyalització malmesa</div><div style="font-size:11px;color:var(--mut)">Montnegre i el Corredor · ahir · 7 reports</div></div><span class="pill b" style="margin-left:auto">Baixa</span></div>
+          </div>
+          <div class="note"><span class="ms" style="font-size:13px">lock</span> Totes les mètriques són agregades i anonimitzades. Cap dada personal ni traça individual.</div>
+        </section>
+      </div>
+
+      <!-- ============ PANEL 4 · EXPLORA ============ -->
+      <div class="panel" id="p-explora">
+        <section class="block" style="padding-bottom:4px">
+          <div class="eyebrow">Rutes turístiques intel·ligents</div>
+          <h2 class="h2">La mateixa plataforma, adaptada a cada municipi</h2>
+          <p class="lead">Una sola infraestructura per a tota la província. Cada destinació configura les seves rutes, activacions i avisos sense desenvolupar una app pròpia.</p>
+        </section>
+        <div class="cats" id="cats"></div>
+        <section class="block" style="padding-top:4px">
+          <div id="routes-grid"></div>
+
+          <div class="card" style="background:linear-gradient(135deg,rgba(255,49,49,.12),transparent);border-color:rgba(255,49,49,.3)">
+            <div style="display:flex;align-items:center;gap:10px"><span class="ms" style="color:var(--primary);font-size:22px">celebration</span><div><div style="font-weight:800;font-size:14px">Activació temporal · Festa Major de Sitges</div><div style="font-size:11px;color:var(--mut);margin-top:2px">Ruta especial + talls de trànsit + punts d'interès · activa 22–26 ago.</div></div></div>
+          </div>
+
+          <div class="sos">
+            <div class="circle"><span class="ms" style="color:#fff">sos</span></div>
+            <div><div style="font-weight:800;font-size:15px">Botó SOS i contactes de confiança</div><div style="font-size:11.5px;color:rgba(255,255,255,.85);margin-top:3px">Per a qui camina o va en bici. Comparteix ubicació en temps real amb contactes i amb el 112.</div></div>
+          </div>
+
+          <div class="eyebrow">Avisos comunitaris</div>
+          <div class="card">
+            <div class="inc"><div class="ic" style="background:rgba(34,197,94,.15);color:#8df0b0"><span class="ms">volunteer_activism</span></div><div><div style="font-weight:700;font-size:13px">Punt d'aigua operatiu de nou</div><div style="font-size:11px;color:var(--mut)">Validat per 3 usuaris · Garraf</div></div></div>
+            <div class="inc"><div class="ic" style="background:rgba(255,152,0,.15);color:#ffd79a"><span class="ms">pets</span></div><div><div style="font-weight:700;font-size:13px">Ramat a la zona de pastura</div><div style="font-size:11px;color:var(--mut)">Lliga el gos · Montseny</div></div></div>
+          </div>
+
+          <div class="card" style="background:linear-gradient(135deg,rgba(34,197,94,.14),transparent);border-color:rgba(34,197,94,.35)">
+            <div style="display:flex;align-items:center;gap:12px"><span class="ms" style="color:#8df0b0;font-size:28px">eco</span>
+            <div><div style="font-weight:800;font-size:14px">GreenCarpet</div><div style="font-size:11.5px;color:var(--mut);margin-top:2px">Reconeix els desplaçaments sostenibles (a peu, bici, transport públic) amb punts i recompenses locals.</div></div></div>
+          </div>
+        </section>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /deskgrid -->
+
+  <!-- BOTTOM NAV (mobile) -->
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <!-- GUIDED TOUR -->
+  <button class="fab" onclick="openTour()"><span class="ms">play_circle</span> Cas pràctic</button>
+  <div class="sheet" id="sheet">
+    <div class="inner">
+      <div class="steps" id="steps"></div>
+      <div class="stepicon" id="step-ic"></div>
+      <h3 id="step-t"></h3>
+      <p id="step-p"></p>
+      <div class="btns">
+        <button class="btn ghost" onclick="closeTour()">Tancar</button>
+        <button class="btn primary" id="step-next" onclick="nextStep()">Següent</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+mapboxgl.accessToken = 'pk.eyJ1IjoicmVkY2FycGV0YXBwIiwiYSI6ImNtbDN5M2p5ejBwN2wzbnF0ZWxkc2JmcTAifQ.3HJu2P8A3mYgO6LdTCgOvw';
+
+/* ---------- NAV CONFIG ---------- */
+const NAV=[
+  {id:'rutes',icon:'route',label:'Rutes'},
+  {id:'integracio',icon:'hub',label:'Integració'},
+  {id:'intel',icon:'analytics',label:'Panell'},
+  {id:'explora',icon:'explore',label:'Explora'},
+];
+function buildNav(){
+  const bn=document.getElementById('bottomnav'), sb=document.getElementById('sidebar');
+  NAV.forEach(n=>{
+    bn.insertAdjacentHTML('beforeend',`<button class="navitem" data-t="${n.id}" onclick="go('${n.id}')"><span class="ms">${n.icon}</span>${n.label}</button>`);
+    sb.insertAdjacentHTML('beforeend',`<button class="navitem" data-t="${n.id}" onclick="go('${n.id}')"><span class="ms">${n.icon}</span>${n.label}</button>`);
+  });
+}
+let current='rutes';
+function go(id){
+  current=id;
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('p-'+id).classList.add('active');
+  document.querySelectorAll('.navitem').forEach(n=>n.classList.toggle('on',n.dataset.t===id));
+  window.scrollTo({top:0,behavior:'instant'});
+  if(id==='rutes'&&map) setTimeout(()=>map.resize(),60);
+  if(id==='integracio'){ initMap2(); setTimeout(()=>map2&&map2.resize(),60); }
+  if(id==='intel') initCharts();
+}
+
+/* ---------- ROUTE DATA ---------- */
+const COLORS={1:'#22c55e',2:'#eab308',3:'#ff9800',4:'#f44336'};
+const DIRECTIONS=(wp,prof)=>`https://api.mapbox.com/directions/v5/mapbox/${prof}/${wp.map(p=>p.join(',')).join(';')}?geometries=geojson&overview=full&access_token=${mapboxgl.accessToken}`;
+// Ruta turística climàtica a Barcelona: Pl. Catalunya → Passeig de Gràcia → Sagrada Família
+const origWaypoints=[[2.1699,41.3870],[2.1650,41.3918],[2.1620,41.3953],[2.1744,41.4036]]; // avingudes obertes (exposat)
+const altWaypoints =[[2.1699,41.3870],[2.1690,41.3935],[2.1735,41.3998],[2.1744,41.4036]]; // carrers arbrats (ombrívol)
+// Punts turístics de Barcelona
+const POIS=[
+  {n:'Sagrada Família',ll:[2.1744,41.4036],ic:'church'},
+  {n:'Park Güell',ll:[2.1527,41.4145],ic:'park'},
+  {n:'Casa Batlló',ll:[2.1650,41.3917],ic:'villa'},
+  {n:'La Pedrera',ll:[2.1620,41.3953],ic:'apartment'},
+  {n:'Catedral · Barri Gòtic',ll:[2.1760,41.3840],ic:'account_balance'},
+  {n:'La Rambla · La Boqueria',ll:[2.1719,41.3817],ic:'storefront'},
+  {n:'Plaça de Catalunya',ll:[2.1699,41.3870],ic:'festival'},
+  {n:'MNAC · Montjuïc',ll:[2.1537,41.3684],ic:'museum'},
+  {n:'Arc de Triomf',ll:[2.1807,41.3910],ic:'fort'},
+  {n:'Palau de la Música',ll:[2.1753,41.3875],ic:'piano'},
+  {n:'La Barceloneta',ll:[2.1894,41.3785],ic:'beach_access'},
+];
+// Rutes turístiques addicionals dibuixades sobre el mapa
+const TOURIST_ROUTES=[
+  {name:'Ruta Gòtica',color:'#8b5cf6',prof:'walking',wp:[[2.1699,41.3870],[2.1720,41.3850],[2.1760,41.3840],[2.1778,41.3835],[2.1818,41.3835]]},
+  {name:'Ruta del Front Marítim',color:'#06b6d4',prof:'walking',wp:[[2.1818,41.3835],[2.1860,41.3802],[2.1894,41.3785],[2.1930,41.3822]]},
+];
+async function fetchRoute(wp,prof='walking'){ try{ const r=await fetch(DIRECTIONS(wp,prof)); const j=await r.json(); if(j.routes&&j.routes[0]){ const c=j.routes[0].geometry.coordinates; c._dist=j.routes[0].distance; c._dur=j.routes[0].duration; return c; } }catch(e){} return wp; }
+const fmtKm=m=>m?((m/1000).toFixed(1).replace('.',',')+' km'):'—';
+const fmtMin=s=>s?(s>=3600?Math.floor(s/3600)+'h '+Math.round(s%3600/60)+'min':Math.round(s/60)+' min'):'';
+function midOf(coords,i,n){ const L=coords.length,a=Math.floor(i*(L-1)/n),b=Math.floor((i+1)*(L-1)/n); return coords[Math.floor((a+b)/2)]||coords[0]; }
+const origSegs=[
+  {n:'Plaça de Catalunya',c:3,comfort:58,shade:20,temp:34,note:'Plaça oberta, sol directe'},
+  {n:'Passeig de Gràcia · Casa Batlló',c:4,comfort:46,shade:18,temp:37,note:'Avinguda ampla, poca ombra'},
+  {n:'Passeig de Gràcia · La Pedrera',c:4,comfort:44,shade:16,temp:37,note:'Asfalt i façanes · illa de calor'},
+  {n:'Avinguda Diagonal',c:3,comfort:52,shade:24,temp:36,note:'Encreuament obert i exposat'},
+  {n:'Carrer de Provença',c:2,comfort:66,shade:34,temp:34,note:'Ombra parcial de façanes'},
+  {n:'Sagrada Família',c:2,comfort:70,shade:38,temp:33,note:'Entorn amb arbrat'},
+];
+const altSegs=[
+  {n:'Carrer de Roger de Llúria',c:1,comfort:86,shade:60,temp:31,note:'Carrer arbrat, ombra contínua'},
+  {n:'Carrer de Girona (plàtans)',c:1,comfort:88,shade:64,temp:30,note:'Volta d\'arbrat dens'},
+  {n:'Passatge ombrívol de l\'Eixample',c:2,comfort:80,shade:52,temp:32,note:'Interior d\'illa, fresca'},
+  {n:'Carrer de Nàpols',c:1,comfort:87,shade:60,temp:31,note:'Vorera protegida del sol'},
+  {n:'Avinguda de Gaudí',c:2,comfort:82,shade:55,temp:32,note:'Rambla arbrada'},
+  {n:'Sagrada Família',c:1,comfort:88,shade:58,temp:31,note:'Arribada a l\'ombra'},
+];
+function splitFC(coords,segs){
+  const n=segs.length,L=coords.length,feats=[];
+  for(let i=0;i<n;i++){ const a=Math.floor(i*(L-1)/n),b=Math.floor((i+1)*(L-1)/n); feats.push({type:'Feature',properties:{color:COLORS[segs[i].c],idx:i},geometry:{type:'LineString',coordinates:coords.slice(a,b+1)}}); }
+  return {type:'FeatureCollection',features:feats};
+}
+let map,activeRoute='orig',origGeo=[],altGeo=[];
+function renderSegList(route){
+  const segs=route==='orig'?origSegs:altSegs;
+  document.getElementById('seg-route-name').textContent='· '+(route==='orig'?'ruta per avingudes':'variant per carrers arbrats');
+  document.getElementById('seg-list').innerHTML=segs.map(s=>`
+    <div class="seg">
+      <span class="bar" style="background:${COLORS[s.c]}"></span>
+      <div><div class="nm">${s.n}</div><div class="meta">${s.note} · ombra ${s.shade}% · ${s.temp}°C</div></div>
+      <span class="pct" style="color:${COLORS[s.c]}">${s.comfort}%</span>
+    </div>`).join('');
+}
+function setRoute(route){
+  activeRoute=route;
+  document.getElementById('tg-orig').classList.toggle('on',route==='orig');
+  document.getElementById('tg-alt').classList.toggle('on',route==='alt');
+  if(map){
+    map.getSource('seg-orig')&&map.setPaintProperty('ln-orig','line-opacity',route==='orig'?1:0.18);
+    map.setPaintProperty('ln-orig','line-width',route==='orig'?6:3);
+    map.setPaintProperty('ln-alt','line-opacity',route==='alt'?1:0.18);
+    map.setPaintProperty('ln-alt','line-width',route==='alt'?6:3);
+  }
+  renderSegList(route);
+}
+async function initMap(){
+  map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/outdoors-v12',center:[2.1734,41.3950],zoom:13,attributionControl:false});
+  map.addControl(new mapboxgl.AttributionControl({compact:true}));
+  map.on('load',async()=>{
+    origGeo=await fetchRoute(origWaypoints,'walking');
+    altGeo=await fetchRoute(altWaypoints,'walking');
+    // rutes turístiques addicionals (sota la ruta climàtica)
+    for(let i=0;i<TOURIST_ROUTES.length;i++){
+      const t=TOURIST_ROUTES[i], g=await fetchRoute(t.wp,t.prof);
+      map.addSource('tr'+i,{type:'geojson',data:{type:'Feature',properties:{name:t.name},geometry:{type:'LineString',coordinates:g}}});
+      map.addLayer({id:'tr'+i,type:'line',source:'tr'+i,paint:{'line-color':t.color,'line-width':4,'line-opacity':.85,'line-dasharray':[2,1.2]},layout:{'line-cap':'round','line-join':'round'}});
+      map.on('click','tr'+i,e=>new mapboxgl.Popup({offset:10,closeButton:false}).setLngLat(e.lngLat).setHTML(`<div style="font-family:Inter,Arial;color:#111"><b>${t.name}</b><br><span style="font-size:11px;color:#666">Ruta turística</span></div>`).addTo(map));
+      map.on('mouseenter','tr'+i,()=>map.getCanvas().style.cursor='pointer'); map.on('mouseleave','tr'+i,()=>map.getCanvas().style.cursor='');
+    }
+    // casings + lines (geometria real seguint camins)
+    map.addSource('seg-orig',{type:'geojson',data:splitFC(origGeo,origSegs)});
+    map.addSource('seg-alt',{type:'geojson',data:splitFC(altGeo,altSegs)});
+    map.addLayer({id:'cs-orig',type:'line',source:'seg-orig',paint:{'line-color':'#000','line-width':9,'line-opacity':0.25},layout:{'line-cap':'round','line-join':'round'}});
+    map.addLayer({id:'ln-orig',type:'line',source:'seg-orig',paint:{'line-color':['get','color'],'line-width':6},layout:{'line-cap':'round','line-join':'round'}});
+    map.addLayer({id:'cs-alt',type:'line',source:'seg-alt',paint:{'line-color':'#000','line-width':8,'line-opacity':0.2},layout:{'line-cap':'round','line-join':'round'}});
+    map.addLayer({id:'ln-alt',type:'line',source:'seg-alt',paint:{'line-color':['get','color'],'line-width':3,'line-opacity':0.18,'line-dasharray':[1.5,1]},layout:{'line-cap':'round','line-join':'round'}});
+    // punts turístics de Barcelona
+    POIS.forEach(p=>addPOI(p));
+    // markers de la ruta sobre la geometria real
+    addMarker(origGeo[0],'#22c55e','trip_origin','Sortida · Plaça de Catalunya');
+    addMarker(origGeo[origGeo.length-1],'#FF3131','sports_score','Arribada · Sagrada Família');
+    addMarker(midOf(origGeo,1,6),'#f44336','wb_sunny','Illa de calor urbana · 37°C');
+    addMarker(midOf(origGeo,3,6),'#ff9800','wb_sunny','Poca ombra · 36°C');
+    // click segments
+    ['ln-orig','ln-alt'].forEach(id=>{
+      map.on('click',id,e=>{
+        const r=id==='ln-orig'?'orig':'alt', segs=r==='orig'?origSegs:altSegs, s=segs[e.features[0].properties.idx];
+        new mapboxgl.Popup({offset:12,closeButton:false}).setLngLat(e.lngLat)
+          .setHTML(`<div style="font-family:Inter,Arial;color:#111"><b>${s.n}</b><br><span style="font-size:12px">Confort ${s.comfort}% · ombra ${s.shade}% · ${s.temp}°C</span><br><span style="font-size:11px;color:#666">${s.note}</span></div>`).addTo(map);
+      });
+      map.on('mouseenter',id,()=>map.getCanvas().style.cursor='pointer');
+      map.on('mouseleave',id,()=>map.getCanvas().style.cursor='');
+    });
+    const bb=new mapboxgl.LngLatBounds(); origGeo.concat(altGeo).forEach(c=>bb.extend(c)); POIS.forEach(p=>bb.extend(p.ll)); map.fitBounds(bb,{padding:55,duration:0,maxZoom:14});
+    document.getElementById('dist-orig').textContent=fmtKm(origGeo._dist);
+    document.getElementById('dur-orig').textContent=fmtMin(origGeo._dur);
+    document.getElementById('dist-alt').textContent=fmtKm(altGeo._dist);
+    document.getElementById('dur-alt').textContent=fmtMin(altGeo._dur);
+    setRoute('orig');
+  });
+}
+function addMarker(lngLat,color,icon,title){
+  const el=document.createElement('div');
+  el.style.cssText=`width:28px;height:28px;border-radius:50%;background:${color};display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.4);border:2px solid #fff`;
+  el.innerHTML=`<span class="material-symbols-outlined ms" style="font-size:16px;color:#fff">${icon}</span>`;
+  new mapboxgl.Marker(el).setLngLat(lngLat).setPopup(new mapboxgl.Popup({offset:16,closeButton:false}).setHTML(`<b style="font-family:Inter,Arial;color:#111">${title}</b>`)).addTo(map);
+}
+function addPOI(p){
+  const el=document.createElement('div');
+  el.style.cssText='width:23px;height:23px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 5px rgba(0,0,0,.45);border:2px solid #FF3131;cursor:pointer';
+  el.innerHTML=`<span class="ms" style="font-size:13px;color:#FF3131">${p.ic}</span>`;
+  new mapboxgl.Marker(el).setLngLat(p.ll).setPopup(new mapboxgl.Popup({offset:14,closeButton:false}).setHTML(`<div style="font-family:Inter,Arial;color:#111"><b>${p.n}</b><br><span style="font-size:11px;color:#666">Punt turístic</span></div>`)).addTo(map);
+}
+
+/* ---------- MAP 2 (integration) ---------- */
+let map2;
+const trails=[
+  {name:'Ruta Modernista',id:'TRK-08019-012',color:'#FF3131',wp:origWaypoints},
+  {name:'Ruta Gòtica',id:'TRK-08019-044',color:'#8b5cf6',wp:TOURIST_ROUTES[0].wp},
+  {name:'Ruta del Front Marítim',id:'TRK-08019-061',color:'#06b6d4',wp:TOURIST_ROUTES[1].wp},
+];
+function initMap2(){
+  if(map2) return;
+  map2=new mapboxgl.Map({container:'map2',style:'mapbox://styles/mapbox/outdoors-v12',center:[2.1760,41.3920],zoom:13.2,attributionControl:false});
+  map2.addControl(new mapboxgl.AttributionControl({compact:true}));
+  map2.on('load',async()=>{
+    for(let i=0;i<trails.length;i++){
+      const t=trails[i], geo=await fetchRoute(t.wp);
+      map2.addSource('t'+i,{type:'geojson',data:{type:'Feature',properties:{name:t.name,id:t.id},geometry:{type:'LineString',coordinates:geo}}});
+      map2.addLayer({id:'t'+i,type:'line',source:'t'+i,paint:{'line-color':t.color,'line-width':5},layout:{'line-cap':'round'}});
+      map2.on('click','t'+i,()=>{ document.getElementById('attr-name').textContent=t.name; document.getElementById('attr-id').textContent=t.id; });
+      map2.on('mouseenter','t'+i,()=>map2.getCanvas().style.cursor='pointer');
+    }
+  });
+}
+
+/* ---------- CHARTS ---------- */
+let chartsReady=false;
+function initCharts(){
+  if(chartsReady) return; chartsReady=true;
+  Chart.defaults.color='#a1a1aa'; Chart.defaults.font.family='Inter,Arial'; Chart.defaults.font.size=10;
+  const grid={grid:{color:'rgba(255,255,255,.06)'}};
+  new Chart(c1,{type:'line',data:{labels:['Mai','Jun','Jul','Ago','Set','Oct'],datasets:[
+    {label:'Consultades',data:[1200,1800,2600,3100,2400,1380],borderColor:'#FF3131',backgroundColor:'rgba(255,49,49,.12)',fill:true,tension:.4},
+    {label:'Iniciades',data:[780,1150,1700,2050,1600,840],borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.1)',fill:true,tension:.4}
+  ]},options:{plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},scales:{x:grid,y:grid}}});
+  new Chart(c2,{type:'doughnut',data:{labels:['Confort alt','Mitjà','Baix → alternativa'],datasets:[{data:[58,27,15],backgroundColor:['#22c55e','#ff9800','#f44336'],borderWidth:0}]},options:{cutout:'62%',plugins:{legend:{position:'bottom',labels:{boxWidth:10}}}}});
+  new Chart(c3,{type:'bar',data:{labels:['Sitges','Montseny','Garraf','Montnegre','Cardona','Begues'],datasets:[{data:[2400,2100,1750,980,720,540],backgroundColor:'#FF3131',borderRadius:5}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:grid,y:grid}}});
+  new Chart(c4,{type:'bar',data:{labels:['Mai','Jun','Jul','Ago','Set','Oct'],datasets:[
+    {label:'Recomanades',data:[280,520,860,1020,640,320],backgroundColor:'rgba(255,152,0,.6)',borderRadius:4},
+    {label:'Acceptades',data:[190,370,620,760,470,220],backgroundColor:'#22c55e',borderRadius:4}
+  ]},options:{plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},scales:{x:grid,y:{...grid,stacked:false}}}});
+}
+
+/* ---------- EXPLORA ---------- */
+const CATS=[['all','Totes'],['patri','Patrimonials'],['cult','Culturals'],['fam','Familiars'],['gastro','Gastronòmiques'],['green','Verdes']];
+const ROUTES=[
+  {t:'Modernisme de Sitges',m:'Sitges',cat:'patri',km:'4,2 km',lvl:'Fàcil',ic:'museum',col:'#6366f1'},
+  {t:'Celler i vinyes del Penedès',m:'Sant Sadurní',cat:'gastro',km:'6,8 km',lvl:'Mitjana',ic:'wine_bar',col:'#a855f7'},
+  {t:'Fagedes del Montseny',m:'Fogars de Montclús',cat:'green',km:'9,1 km',lvl:'Mitjana',ic:'forest',col:'#16a34a'},
+  {t:'Ruta familiar del Foix',m:'Castellet',cat:'fam',km:'3,0 km',lvl:'Fàcil',ic:'family_restaurant',col:'#0ea5e9'},
+  {t:'Camí de ronda del Garraf',m:'Sitges–Garraf',cat:'green',km:'7,0 km',lvl:'Mitjana',ic:'hiking',col:'#10b981'},
+  {t:'Llegendes de Cardona',m:'Cardona',cat:'cult',km:'5,4 km',lvl:'Fàcil',ic:'castle',col:'#f59e0b'},
+];
+function renderRoutes(cat='all'){
+  const g=document.getElementById('routes-grid');
+  g.innerHTML=ROUTES.filter(r=>cat==='all'||r.cat===cat).map(r=>`
+    <div class="routecard">
+      <div class="top" style="background:linear-gradient(135deg,${r.col},${r.col}22)">
+        <span class="ms" style="font-size:40px;color:rgba(255,255,255,.85);position:absolute;right:12px;top:12px">${r.ic}</span>
+        <span class="pill" style="background:rgba(0,0,0,.4);color:#fff">${CATS.find(c=>c[0]===r.cat)[1]}</span>
+      </div>
+      <div class="body"><div class="nm">${r.t}</div>
+        <div class="mu"><span><span class="ms" style="font-size:13px">location_on</span> ${r.m}</span><span><span class="ms" style="font-size:13px">straighten</span> ${r.km}</span><span><span class="ms" style="font-size:13px">trending_up</span> ${r.lvl}</span></div>
+      </div>
+    </div>`).join('');
+}
+function buildCats(){
+  document.getElementById('cats').innerHTML=CATS.map((c,i)=>`<button class="cat ${i===0?'on':''}" onclick="selCat('${c[0]}',this)">${c[1]}</button>`).join('');
+}
+function selCat(cat,el){document.querySelectorAll('.cat').forEach(c=>c.classList.remove('on'));el.classList.add('on');renderRoutes(cat);}
+
+/* ---------- GUIDED TOUR ---------- */
+const TOUR=[
+  {ic:'search',col:'#3b82f6',t:'1 · Una persona consulta una ruta',p:'Un visitant vol anar de la Plaça de Catalunya a la Sagrada Família un migdia d\'agost. Obre la ruta turística a l\'app de RedCarpet.',tab:'rutes',act:()=>setRoute('orig')},
+  {ic:'wb_sunny',col:'#ff9800',t:'2 · El sistema detecta condicions de calor',p:'RedCarpet analitza la previsió i l\'exposició solar a les 14:00: el Passeig de Gràcia i les avingudes obertes superen el llindar de confort (fins a 37°C percebuts) per illa de calor urbana.',tab:'rutes',act:()=>setRoute('orig')},
+  {ic:'eco',col:'#22c55e',t:'3 · Recomana una alternativa amb més ombra',p:'Proposa una variant per carrers arbrats de l\'Eixample: +38% d\'ombra, −4,5°C i cap tram en alerta. El visitant l\'accepta amb un toc.',tab:'rutes',act:()=>setRoute('alt')},
+  {ic:'analytics',col:'#FF3131',t:'4 · La Diputació veu les dades agregades',p:'Més tard, la Diputació consulta al panell els fluxos, les alternatives acceptades i les zones d\'afluència —agregades i anonimitzades— per planificar millor la xarxa de rutes.',tab:'intel',act:()=>{}},
+];
+let step=0;
+function openTour(){step=0;document.getElementById('sheet').classList.add('open');renderStep();}
+function closeTour(){document.getElementById('sheet').classList.remove('open');}
+function renderStep(){
+  const s=TOUR[step];
+  go(s.tab); s.act&&s.act();
+  document.getElementById('steps').innerHTML=TOUR.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('');
+  const ic=document.getElementById('step-ic'); ic.textContent=s.ic; ic.className='stepicon ms'; ic.style.background=s.col+'22'; ic.style.color=s.col;
+  document.getElementById('step-t').textContent=s.t;
+  document.getElementById('step-p').textContent=s.p;
+  document.getElementById('step-next').textContent=step===TOUR.length-1?'Acabar':'Següent';
+}
+function nextStep(){ if(step<TOUR.length-1){step++;renderStep();} else closeTour(); }
+
+/* ---------- INIT ---------- */
+buildNav(); buildCats(); renderRoutes(); renderSegList('orig'); initMap();
+</script>
+</body>
+</html>

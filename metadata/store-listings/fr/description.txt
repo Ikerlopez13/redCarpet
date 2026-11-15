@@ -1,0 +1,14 @@
+Déplacez-vous avec RedCarpet. Retrouvez vos trajets, vos contacts et les incidents disponibles dans une seule application.
+
+Itinéraires intelligents
+Choisissez Itinéraire sûr pour privilégier les critères de sécurité de RedCarpet ou Itinéraire rapide pour privilégier le temps de trajet.
+
+Pendant la navigation, consultez les commerces proches du trajet et ajoutez une étape en conservant votre destination.
+
+Partagez votre position avec vos contacts et consultez la date de la dernière position reçue. Le suivi en arrière-plan nécessite votre consentement et les autorisations correspondantes ; il dépend de votre appareil, de la connexion et des restrictions du système.
+
+Utilisez SOS pour prévenir vos contacts lorsque vous avez besoin de soutien.
+
+Consultez votre contribution dans GreenCarpet, avec des points et des badges pour les trajets terminés et la participation vérifiée.
+
+La disponibilité des données et des fonctions peut varier. RedCarpet ne garantit pas la sécurité d’un trajet et ne remplace pas les services d’urgence.

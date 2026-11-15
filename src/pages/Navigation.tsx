@@ -1,6 +1,14 @@
+import { setNativeNavigationTracking } from '../services/nativeBackgroundLocation';
+import { ProgressPanel } from '../components/ProgressPanel';
+import { beginRoute, completeRoute, type RouteCompletion } from '../services/progressService';
+import { recordRoute as recordGreenRoute } from '../services/greenService';
+import { BusinessMarkers } from '../components/map/BusinessMarkers';
+import { BusinessDetailModal, type BusinessListing } from '../components/map/BusinessDetailModal';
+import { calculateRouteWithStops, type RouteStop } from '../services/routeStopsService';
+import { ROUTE_TYPES, isRouteType, type RouteType } from '../config/routeTypes';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Geolocation } from '@capacitor/geolocation';
+import { Geolocation } from '../services/consentedGeolocation';
 import { useTranslation } from 'react-i18next';
 
 import Map, { Marker } from 'react-map-gl/mapbox';
@@ -8,7 +16,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import { RouteLine } from '../components/map/RouteLine';
 import { IncidenceZones } from '../components/map/IncidenceZone';
 import { AuthorityAlerts } from '../components/map/AuthorityAlerts';
-import { getRoute, formatDuration, formatDistance, type RouteStep } from '../services/directionsService';
+import { getRoute, getAlternativeRoutes, formatDuration, formatDistance, type RouteStep } from '../services/directionsService';
 import { ReportDangerModal } from '../components/safety/ReportDangerModal';
 import { useAuth } from '../contexts/AuthContext';
 import { createJourneyShare, finishJourneyShare, updateJourneyShare, type ActiveJourneyShare } from '../services/journeySharingService';
@@ -48,7 +56,7 @@ interface NavigationViewProps {
     destination: { lat: number; lng: number };
     destinationName: string;
     transportMode: 'walking' | 'cycling' | 'driving';
-    routeType: 'safe' | 'fast';
+    routeType: RouteType;
     precomputed?: PrecomputedRoute;
     onClose: () => void;
 }
@@ -64,7 +72,27 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
 }) => {
     const { t, i18n } = useTranslation();
     const { user } = useAuth();
-    const navigate = useNavigate();
+    const [selectedBusiness, setSelectedBusiness] = useState<BusinessListing | null>(null);
+    const [addingStop, setAddingStop] = useState(false);
+    const [stopError, setStopError] = useState('');
+    useEffect(() => {
+        void setNativeNavigationTracking(true);
+        return () => { void setNativeNavigationTracking(false); };
+    }, []);
+    const navigationStartedAt = useRef(Date.now());
+    const autoArrivalAttempted = useRef(false);
+    const rewardSession = useRef(crypto.randomUUID());
+    const rewardStart = useRef<Promise<void> | null>(null);
+    const rewardDistance = useRef(0);
+    const latestFix = useRef<{ at: number; accuracy: number } | null>(null);
+    const [completion, setCompletion] = useState<RouteCompletion | null>(null);
+    const [finishError, setFinishError] = useState(false);
+    const [finishing, setFinishing] = useState(false);
+    const finishingRef = useRef(false);
+    const mounted = useRef(true);
+    useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+    const pendingStops = useRef<RouteStop[]>([]);
+    const addingStopRef = useRef(false);
     const [steps, setSteps] = useState<RouteStep[]>([]);
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
     const [routeGeometry, setRouteGeometry] = useState<[number, number][] | null>(null);
@@ -118,7 +146,7 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                 console.warn('[Navigation] Could not load danger zones:', error);
                 return;
             }
-            setIncidenceZones((data || []).map(zone => ({
+            setIncidenceZones((data || []).map((zone: any) => ({
                 id: zone.id,
                 lat: zone.lat,
                 lng: zone.lng,
@@ -153,6 +181,12 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
     // Fetch route on mount
     useEffect(() => {
         const applyRoute = (r: { steps: RouteStep[]; coordinates: [number, number][]; duration: number; distance: number }) => {
+            if (!rewardStart.current && r.distance >= 100) {
+                rewardDistance.current = r.distance;
+                rewardStart.current = beginRoute(rewardSession.current, destination, r.distance);
+                // Keep navigation usable if progress is temporarily unavailable.
+                void rewardStart.current.catch(() => undefined);
+            }
             setSteps(r.steps || []);
             setRouteGeometry(r.coordinates || null);
             setTotalDuration(r.duration || 0);
@@ -180,10 +214,11 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
             }
 
             // 2) Fallback: pedir la ruta, con 1 reintento (no fallar en silencio).
-            let route = await getRoute(origin, destination, transportMode);
+            const calculate = () => routeType === 'safe' ? getAlternativeRoutes(origin, destination, transportMode).then(result => result.safe) : getRoute(origin, destination, transportMode);
+            let route = await calculate();
             if (!route) {
                 await new Promise(r => setTimeout(r, 800));
-                route = await getRoute(origin, destination, transportMode);
+                route = await calculate();
             }
             if (route) {
                 applyRoute({
@@ -202,9 +237,11 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
     // Track position and heading for rotation
     useEffect(() => {
         let watchId: string | null = null;
+        let disposed = false;
         
         const startTracking = async () => {
             try {
+                if (disposed) return;
                 watchId = await Geolocation.watchPosition({ 
                     enableHighAccuracy: true,
                     timeout: 5000 
@@ -216,7 +253,11 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                         const nextHeading = gpsHeading != null && Number.isFinite(gpsHeading) && gpsHeading >= 0
                             ? gpsHeading
                             : null;
+                        latestFix.current = { at: position.timestamp, accuracy: position.coords.accuracy };
                         setUserLocation({ lat, lng });
+                        if (!addingStopRef.current && pendingStops.current[0] && metersBetween(lat, lng, pendingStops.current[0].lat, pendingStops.current[0].lng) <= 35) {
+                            pendingStops.current.shift();
+                        }
                         if (journeyShare && Date.now() - lastShareUpdateRef.current > 4000) {
                             lastShareUpdateRef.current = Date.now();
                             void updateJourneyShare(journeyShare.id, { lat, lng });
@@ -248,6 +289,7 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                         }
                     }
                 });
+                if (disposed && watchId) { await Geolocation.clearWatch({ id: watchId }); watchId = null; }
             } catch (e) {
                 console.error("Tracking failed:", e);
             }
@@ -256,6 +298,7 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
         const timer = setTimeout(startTracking, 1000);
         return () => {
             clearTimeout(timer);
+            disposed = true;
             if (watchId) Geolocation.clearWatch({ id: watchId });
         };
     }, [journeyShare?.id]);
@@ -293,14 +336,54 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
         }
     };
 
+    const handleAddStop = async (business: BusinessListing) => {
+        if (addingStopRef.current || pendingStops.current.some(stop => stop.id === business.id)) return;
+        addingStopRef.current = true; setAddingStop(true); setStopError('');
+        const stops: RouteStop[] = [...pendingStops.current, { id: business.id, name: business.name, lat: business.lat, lng: business.lng, kind: 'business' }];
+        try {
+            const next = await calculateRouteWithStops(userLocation, stops, destination, transportMode, routeType);
+            if (!mounted.current) return;
+            // Commit only when every leg was calculated. Failed reroutes leave the old route intact.
+            pendingStops.current = stops;
+            setSteps(next.steps); stepsRef.current = next.steps;
+            setCurrentStepIndex(0); stepIdxRef.current = 0;
+            setRouteGeometry(next.geometry.coordinates);
+            setTotalDuration(next.duration); setTotalDistance(next.distance);
+            setEta(new Date(Date.now() + next.duration * 1000).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }));
+            if (journeyShare) {
+                await (supabase.from('shared_journeys') as any).update({ route_geometry: next.geometry.coordinates, eta: new Date(Date.now() + next.duration * 1000).toISOString(), updated_at: new Date().toISOString() }).eq('id', journeyShare.id);
+            }
+            setSelectedBusiness(null);
+        } catch { setStopError(t('route_stops.error')); }
+        finally { addingStopRef.current = false; setAddingStop(false); }
+    };
+
     const handleFinish = async () => {
-        // Finalizar una navegación no confirma una llegada: el último GPS debe
-        // estar realmente cerca del destino para comunicarlo al receptor.
-        const reachedDestination = metersBetween(
-            userLocation.lat, userLocation.lng, destination.lat, destination.lng
-        ) <= 75;
-        if (journeyShare) await finishJourneyShare(journeyShare.id, reachedDestination);
-        onClose();
+        if (finishingRef.current) return;
+        const fix = latestFix.current;
+        const reachedDestination = !!fix && Date.now() - fix.at < 120_000 && fix.accuracy <= 100
+            && pendingStops.current.length === 0
+            && metersBetween(userLocation.lat, userLocation.lng, destination.lat, destination.lng) <= 75;
+        if (!reachedDestination) {
+            if (journeyShare) await finishJourneyShare(journeyShare.id, false);
+            onClose(); return;
+        }
+        finishingRef.current = true; setFinishing(true); setFinishError(false);
+        try {
+            if (!rewardStart.current) throw new Error('No qualifying route session');
+            try { await rewardStart.current; } catch {
+                rewardStart.current = beginRoute(rewardSession.current, destination, rewardDistance.current);
+                await rewardStart.current;
+            }
+            const result = await completeRoute(rewardSession.current);
+            if (result.newCompletion && transportMode !== 'driving') {
+                await recordGreenRoute(origin, destination, rewardDistance.current);
+            }
+            if (journeyShare) await finishJourneyShare(journeyShare.id, true).catch(error => console.warn('[JourneyShare] finish failed', error));
+            await setNativeNavigationTracking(false);
+            if (mounted.current) setCompletion(result);
+        } catch { if (mounted.current) setFinishError(true); }
+        finally { finishingRef.current = false; if (mounted.current) setFinishing(false); }
     };
 
     // Brújula como apoyo cuando el usuario camina despacio y el GPS todavía no
@@ -330,9 +413,24 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
     // Maniobra que viene (coincide con la distancia en vivo al siguiente giro).
     const upcomingStep = steps[currentStepIndex + 1] || steps[currentStepIndex];
     const followingStep = steps[currentStepIndex + 2];
-    const routeColor = routeType === 'safe'
-        ? '#22C55E'
-        : '#FF3131';
+    const routeColor = ROUTE_TYPES[routeType].color;
+    useEffect(() => {
+        const fix = latestFix.current;
+        if (completion || autoArrivalAttempted.current || !fix || fix.accuracy > 50
+            || Date.now() - fix.at > 60_000 || Date.now() - navigationStartedAt.current < 30_000
+            || !rewardStart.current || pendingStops.current.length || addingStopRef.current) return;
+        if (metersBetween(userLocation.lat, userLocation.lng, destination.lat, destination.lng) <= 35) {
+            autoArrivalAttempted.current = true;
+            void handleFinish();
+        }
+    }, [userLocation, completion, destination.lat, destination.lng]);
+
+    if (completion) return <div className="fixed inset-0 z-50 overflow-y-auto bg-[#071411] p-6 pt-16 text-white">
+        <div className="mx-auto max-w-md space-y-6"><p className="text-5xl">🎉</p><h1 className="text-3xl font-bold">{t('progress.completed')}</h1>
+        <p className="text-4xl font-bold text-emerald-300">+{completion.awarded} {t('progress.points')}</p>
+        {completion.newBadges.map(id => <p key={id} className="rounded-2xl bg-amber-300/10 p-4">🏅 {t('progress.unlocked')}: {t(`progress.badges.${id}`)}</p>)}
+        <ProgressPanel progress={completion} /><button onClick={onClose} className="w-full rounded-2xl bg-white p-4 font-bold text-black">{t('progress.continue')}</button></div>
+    </div>;
 
     if (isLoading) {
         return (
@@ -358,6 +456,7 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                 >
                     <RouteLine id="navigation-route" coordinates={routeGeometry || []} color={routeColor} isSelected={true} />
 
+                    <BusinessMarkers routeCoords={routeGeometry} zoom={viewState.zoom} onBusinessClick={business => { setStopError(''); setSelectedBusiness(business); }} onClusterClick={point => setViewState(previous => ({ ...previous, latitude: point.lat, longitude: point.lng, zoom: Math.min(20, previous.zoom + 2) }))} />
                     <IncidenceZones zones={incidenceZones} zoom={viewState.zoom} />
                     <AuthorityAlerts bounds={[
                         viewState.longitude - 0.05,
@@ -471,6 +570,7 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                             <p className="truncate text-sm font-semibold text-zinc-300">{destinationName}</p>
                         </div>
                         <button
+                            disabled={finishing}
                             onClick={handleFinish}
                             className="h-10 px-4 bg-primary/15 text-primary rounded-full flex items-center justify-center gap-1.5 border border-primary/30 active:scale-95 transition-transform"
                         >
@@ -489,6 +589,8 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                 </div>
             </div>
 
+            {finishError && <div role="alert" className="absolute inset-x-4 top-24 z-50 rounded-2xl bg-neutral-900 p-5 text-white shadow-xl"><p>{t('progress.finish_error')}</p><button onClick={handleFinish} disabled={finishing} className="mr-5 mt-4 font-bold">{t('progress.retry')}</button><button onClick={onClose} className="mt-4">{t('progress.close')}</button></div>}
+            <BusinessDetailModal business={selectedBusiness} onClose={() => { if (!addingStop) setSelectedBusiness(null); }} onAddStop={handleAddStop} addingStop={addingStop} error={stopError} />
             <ReportDangerModal 
                 isOpen={showReportDangerModal} 
                 onClose={() => setShowReportDangerModal(false)} 
@@ -520,7 +622,7 @@ export const Navigation: React.FC = () => {
             destination={state.destination}
             destinationName={state.destinationName || t('navigation.destination')}
             transportMode={state.transportMode || 'walking'}
-            routeType={state.routeType || 'safe'}
+            routeType={isRouteType(state.routeType) ? state.routeType : 'safe'}
             precomputed={state.precomputed}
             onClose={() => navigate('/')}
         />
