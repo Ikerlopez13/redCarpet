@@ -606,7 +606,9 @@ export async function activateSOS(
         return { alert: null, error: 'Sesión o grupo no válido' };
     }
     try {
-        const position = await (async () => {
+        // Ubicación, batería y contexto se piden EN PARALELO y con tope de
+        // tiempo: nada de esto puede retrasar (ni colgar) la creación del aviso.
+        const positionPromise = (async () => {
             try {
                 const { Geolocation } = await import('./consentedGeolocation');
                 return await Promise.race([
@@ -615,8 +617,19 @@ export async function activateSOS(
                 ]);
             } catch { return null; }
         })();
-
-        const battery = await getBatteryLevel();
+        const contextPromise = Promise.race([
+            (async () => {
+                try {
+                    const [{ data: profile }, { data: recentLocations }] = await Promise.all([
+                        supabase.rpc('get_my_profile').single() as any,
+                        supabase.from('locations').select('lat, lng, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(5) as any,
+                    ]);
+                    return { profile, recentLocations };
+                } catch { return null; }
+            })(),
+            new Promise<null>(r => setTimeout(() => r(null), 6000)),
+        ]);
+        const [position, battery, context] = await Promise.all([positionPromise, getBatteryLevel(), contextPromise]);
 
         let msg = config.message;
         if (config.type) msg = `🚨 NOTA DE TRAYECTO: ${config.type.toUpperCase()}\n\n` + msg;
@@ -637,9 +650,8 @@ export async function activateSOS(
             media_url: config.mediaUrl || null,
         };
 
-        try {
-            const { data: profile } = await supabase.rpc('get_my_profile').single();
-            const { data: recentLocations } = await supabase.from('locations').select('lat, lng, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(5);
+        if (context) {
+            const profile: any = context.profile;
             alertData.context_payload = {
                 timestamp_ms: Date.now(), battery,
                 user_profile: profile ? {
@@ -648,9 +660,9 @@ export async function activateSOS(
                     risk_exposure_level: profile.risk_exposure_level,
                     habitual_zones: profile.habitual_zones,
                 } : null,
-                recent_locations: recentLocations || [],
+                recent_locations: context.recentLocations || [],
             };
-        } catch {}
+        }
 
         const result: any = await Promise.race([
             (supabase.from('sos_alerts') as any).insert(alertData).select().single(),
@@ -724,27 +736,8 @@ export function subscribeToSOSAlerts(groupId: string, onNewAlert: (alert: SOSAle
     return { unsubscribe: () => supabase.removeChannel(sub) };
 }
 
-// ─── 112 call ────────────────────────────────────────────────────────────────
-
-let last112DialAt = 0;
-
-export async function call112(force = false) {
-    if (!force) {
-        try {
-            const { Preferences } = await import('@capacitor/preferences');
-            const { value } = await Preferences.get({ key: 'sos_config' });
-            if (value && JSON.parse(value).autoCall112 === false) return;
-        } catch {}
-    }
-    const now = Date.now();
-    if (!force && now - last112DialAt < 15000) return;
-    last112DialAt = now;
-    if (Capacitor.isNativePlatform()) {
-        window.open('tel:112', '_system');
-    } else {
-        alert('Simulación de llamada al 112 (Solo disponible en dispositivos móviles)');
-    }
-}
+// La llamada al 112 vive en ./emergencyCall.ts (dialEmergency), con modo
+// simulación para pruebas. Aquí no se marca ningún número.
 
 export async function requestNotificationPermission(): Promise<boolean> {
     if (!Capacitor.isNativePlatform()) return true;
@@ -756,7 +749,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 export async function executeSOSProtocol(userId: string, groupId: string, type = 'security') {
-    // La llamada al 112 la gestiona SOSActivePage (cuenta atrás de 10s
+    // La llamada al 112 la gestiona SOSActivePage (diálogo Sí/No inmediato,
     // configurable con autoCall112) — no llamar aquí para no duplicar.
     return activateSOS(userId, groupId, {
         message: '⚠️ AVISO DE TRAYECTO. \nHe activado una nota de trayecto. Mi ubicación y cámara han sido compartidas con mis contactos seleccionados. Por favor, revisa mi progreso.',

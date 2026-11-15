@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
 import clsx from 'clsx';
+import { useTranslation } from 'react-i18next';
 
 import {
     startSOSPreview,
@@ -21,12 +22,20 @@ import {
 } from '../services/sosService';
 import { useAuth } from '../contexts/AuthContext';
 import { useSOS } from '../contexts/SOSContext.base';
+import { dialEmergency, EMERGENCY_NUMBER } from '../services/emergencyCall';
+
+/** Reintentos automáticos de la creación del aviso antes de pedir ayuda al usuario. */
+const SOS_ACTIVATION_ATTEMPTS = 3;
+const SOS_ACTIVATION_RETRY_MS = 1500;
+/** Última activación a la que ya se le propuso llamar al 112 (una vez por SOS). */
+let last112PromptKey: string | null = null;
 
 export const SOSActivePage: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { user, isPremium } = useAuth();
     const { familyGroup } = useSOS();
+    const { t } = useTranslation();
 
     // SOS State from Navigation
     const sosState = location.state as {
@@ -35,6 +44,9 @@ export const SOSActivePage: React.FC = () => {
         mode?: 'visible' | 'discrete';
         autoStartSOS?: boolean;
         source?: string;
+        /** Vuelta a un SOS ya en curso (no es una activación nueva). */
+        resumed?: boolean;
+        triggeredAt?: number;
     } | null;
 
     const persistedSOS = getActiveSOSSession();
@@ -54,25 +66,87 @@ export const SOSActivePage: React.FC = () => {
     const [correctPin, setCorrectPin] = useState('0000');
     const [show112Dialog, setShow112Dialog] = useState(false);
 
-    // Propuesta de llamada al 112 (se había perdido en un refactor: el timer
-    // solo se limpiaba pero nunca se creaba). A los 10 s se muestra un diálogo
-    // Sí/No en AMBAS plataformas: en iOS, window.open('tel:') NO abría el
-    // marcador de forma fiable en el WKWebView → por eso "no sugería" nada; el
-    // diálogo, cuyo "Sí" hace window.location.href='tel:112', sí lo abre.
-    // Respeta la preferencia autoCall112. El protocolo SOS corre aparte.
+    const [manual112, setManual112] = useState<null | 'failed' | 'simulated'>(null);
+    const [activationStatus, setActivationStatus] = useState<'idle' | 'activating' | 'failed'>('idle');
+    const mountedRef = useRef(true);
+    const cameraReadyRef = useRef<Promise<void> | null>(null);
+
+    // Propuesta de llamada al 112: diálogo Sí/No NADA MÁS activarse el SOS (antes
+    // aparecía a los 10 s, y por eso "no llamaba al 112"). Solo se propone una
+    // vez por activación, no al volver a un SOS en curso. Respeta la preferencia
+    // autoCall112. El aviso a contactos corre aparte y no depende de esto.
     useEffect(() => {
+        if (!sosState || sosState.resumed) return;
+        const promptKey = String(sosState.triggeredAt ?? sosState.alertId ?? location.key);
+        if (last112PromptKey === promptKey) return;
+        last112PromptKey = promptKey;
         let cancelled = false;
         (async () => {
             try {
                 const { value } = await Preferences.get({ key: 'sos_config' });
                 if (value && JSON.parse(value).autoCall112 === false) return;
             } catch { /* sin config → se propone por defecto */ }
-            if (cancelled) return;
-            const timer = setTimeout(() => { if (!cancelled) setShow112Dialog(true); }, 10000);
-            (window as any)._sos112Timer = timer;
+            if (!cancelled) setShow112Dialog(true);
         })();
-        return () => { cancelled = true; const t = (window as any)._sos112Timer; if (t) clearTimeout(t); };
+        return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const handleCall112 = () => {
+        setShow112Dialog(false);
+        const result = dialEmergency();
+        // Si el marcador no se abre (o es un build de pruebas), el número se
+        // enseña en grande al instante para marcarlo a mano.
+        if (result !== 'dialed') setManual112(result);
+    };
+
+    /**
+     * Crea el aviso (contactos + ubicación). Reintenta sola y, si aun así falla,
+     * lo dice en pantalla con un botón de reintento: antes fallaba en silencio y
+     * el usuario veía la pantalla de SOS sin que nadie hubiera sido avisado.
+     */
+    const createAlertWithRetry = async (): Promise<string | null> => {
+        if (!user) {
+            if (mountedRef.current) setActivationStatus('failed');
+            return null;
+        }
+        if (mountedRef.current) setActivationStatus('activating');
+        for (let attempt = 1; attempt <= SOS_ACTIVATION_ATTEMPTS; attempt++) {
+            try {
+                const { getFamilyGroup, createFamilyGroup } = await import('../services/familyService');
+                let group = familyGroup || await getFamilyGroup(user.id);
+                if (!group) {
+                    const created = await createFamilyGroup('Mi Círculo', 'parental', user.id);
+                    if (created.error || !created.group) throw new Error(created.error || 'No se pudo crear el círculo');
+                    group = created.group;
+                }
+                const result = await executeSOSProtocol(user.id, group.id, 'security');
+                if (result.error || !result.alert) throw new Error(result.error || 'No se pudo activar el SOS');
+                const newAlertId = result.alert.id as string;
+                saveActiveSOSSession({ alertId: newAlertId, reason: 'security', mode: sosMode });
+                if (mountedRef.current) {
+                    setAlertId(newAlertId);
+                    setActivationStatus('idle');
+                }
+                return newAlertId;
+            } catch (activationError) {
+                console.error(`[SOS-Active-Page] Activation attempt ${attempt}/${SOS_ACTIVATION_ATTEMPTS} failed:`, activationError);
+                if (attempt < SOS_ACTIVATION_ATTEMPTS) {
+                    await new Promise(resolve => setTimeout(resolve, SOS_ACTIVATION_RETRY_MS));
+                }
+            }
+        }
+        if (mountedRef.current) setActivationStatus('failed');
+        return null;
+    };
+
+    const handleRetryActivation = async () => {
+        if (activationStatus === 'activating') return;
+        const newAlertId = await createAlertWithRetry();
+        if (!newAlertId || !user) return;
+        await cameraReadyRef.current?.catch(() => {});
+        startChunkedRecording(user.id, newAlertId, isPremium).catch(console.error);
+    };
 
     useEffect(() => {
         // The selfie is a native overlay above WKWebView; hide it completely
@@ -161,61 +235,52 @@ export const SOSActivePage: React.FC = () => {
             });
         }
 
-        const initSOS = async () => {
-            // Load all preferences at once to avoid race conditions
-            const { value: decoyVal } = await Preferences.get({ key: 'DECOY_TYPE' });
-
-            if (decoyVal) setDecoyType(decoyVal as any);
-
-
-            // 1. Start Native Preview immediately. Delaying this left a short
-            // window where navigating away could create an alert without ever
-            // starting its recording.
-            if (Capacitor.isNativePlatform()) {
-                isCameraStartingRef.current = true;
-                let previewOk = false;
-                try {
-                    previewOk = await startSOSPreview({ selfieVisible: sosMode === 'visible' });
-                } finally {
-                    isCameraStartingRef.current = false;
-                }
-                // Solo hacer el fondo transparente si la cámara arrancó de verdad:
-                // si falla, dejar el fondo de la UI (evita la pantalla negra) y
-                // seguir con audio.
-                if (previewOk) {
-                    setTimeout(() => {
-                        setIsCameraStarted(true);
-                        document.documentElement.classList.add('sos-mode-active');
-                        document.body.classList.add('sos-mode-active');
-                    }, 50);
-                }
+        const startCamera = async () => {
+            if (!Capacitor.isNativePlatform()) return;
+            isCameraStartingRef.current = true;
+            let previewOk = false;
+            try {
+                previewOk = await startSOSPreview({ selfieVisible: sosMode === 'visible' });
+            } catch (cameraError) {
+                console.warn('[SOS-Active-Page] Camera start failed:', cameraError);
+            } finally {
+                isCameraStartingRef.current = false;
             }
+            // Solo hacer el fondo transparente si la cámara arrancó de verdad:
+            // si falla, dejar el fondo de la UI (evita la pantalla negra) y
+            // seguir con audio.
+            if (previewOk) {
+                setTimeout(() => {
+                    setIsCameraStarted(true);
+                    document.documentElement.classList.add('sos-mode-active');
+                    document.body.classList.add('sos-mode-active');
+                }, 50);
+            }
+        };
 
-            // 2. When the hold animation brought us directly here, create the
+        const initSOS = async () => {
+            void Preferences.get({ key: 'DECOY_TYPE' }).then(({ value: decoyVal }) => {
+                if (decoyVal) setDecoyType(decoyVal as any);
+            }).catch(() => {});
+
+            // 1. Cámara y aviso arrancan EN PARALELO. Antes el aviso a contactos
+            // esperaba a la cámara (hasta ~13 s de timeouts con la cámara fría o
+            // el permiso sin conceder): el primer SOS "no hacía nada" y el
+            // segundo, con todo ya caliente, funcionaba.
+            const cameraReady = startCamera();
+            cameraReadyRef.current = cameraReady;
+
+            // 2. When the hold gesture brought us directly here, create the
             // alert in-place. This keeps the camera UI visible throughout and
             // avoids the old intermediate activation page entirely.
             let recordingAlertId = alertId;
-            if (user && !recordingAlertId && sosState?.autoStartSOS) {
-                try {
-                    const { getFamilyGroup, createFamilyGroup } = await import('../services/familyService');
-                    let group = familyGroup || await getFamilyGroup(user.id);
-                    if (!group) {
-                        const created = await createFamilyGroup('Mi Círculo', 'parental', user.id);
-                        if (created.error || !created.group) throw new Error(created.error || 'No se pudo crear el círculo');
-                        group = created.group;
-                    }
-                    const result = await executeSOSProtocol(user.id, group.id, 'security');
-                    if (result.error || !result.alert) throw new Error(result.error || 'No se pudo activar el SOS');
-                    recordingAlertId = result.alert.id;
-                    setAlertId(recordingAlertId);
-                    saveActiveSOSSession({ alertId: recordingAlertId, reason: 'security', mode: sosMode });
-                } catch (activationError) {
-                    console.error('[SOS-Active-Page] Background activation failed:', activationError);
-                }
+            if (!recordingAlertId && sosState?.autoStartSOS) {
+                recordingAlertId = await createAlertWithRetry();
             }
 
             // 3. Start Recording por segmentos (vídeo .mp4 + audio .m4a cada chunk,
-            //    subidos al bucket privado según se graban)
+            //    subidos al bucket privado según se graban). Necesita la cámara.
+            await cameraReady;
             if (user && recordingAlertId) {
                 startChunkedRecording(user.id, recordingAlertId, isPremium).catch(console.error);
             }
@@ -268,15 +333,14 @@ export const SOSActivePage: React.FC = () => {
             });
         }
 
+        mountedRef.current = true;
         initSOS();
 
         return () => {
+            mountedRef.current = false;
             console.log('[SOS-Active-Page] Unmounting. Cleaning up...');
             if (appStateListener) {
                 appStateListener.remove();
-            }
-            if ((window as any)._sos112Timer) {
-                clearTimeout((window as any)._sos112Timer);
             }
             if (cameraRestartTimerRef.current) {
                 clearTimeout(cameraRestartTimerRef.current);
@@ -290,10 +354,6 @@ export const SOSActivePage: React.FC = () => {
     }, []);
 
     const cleanAll = async (stopPreview = true) => {
-        if ((window as any)._sos112Timer) {
-            clearTimeout((window as any)._sos112Timer);
-            delete (window as any)._sos112Timer;
-        }
         if (cameraRestartTimerRef.current) {
             clearTimeout(cameraRestartTimerRef.current);
             cameraRestartTimerRef.current = null;
@@ -680,30 +740,81 @@ export const SOSActivePage: React.FC = () => {
                 </div>
             )}
 
-            {/* Diálogo in-app de llamada al 112 (Android). No saca al usuario de la
-                app; el protocolo SOS ya está corriendo, esto solo decide la llamada. */}
+            {/* El aviso a contactos no se pudo crear: decirlo y dejar reintentar. */}
+            {activationStatus === 'failed' && sosMode === 'visible' && step === 'active' && (
+                <div
+                    role="alert"
+                    className="fixed inset-x-4 top-[calc(env(safe-area-inset-top)+12px)] z-[110] rounded-3xl border border-red-500/40 bg-[#1a0b0b]/95 p-5 text-center shadow-2xl backdrop-blur-md"
+                >
+                    <p className="text-base font-black text-white">{t('sos_hold.activation_failed')}</p>
+                    <p className="mt-1 text-sm text-white/70">{t('sos_hold.activation_failed_hint', { number: EMERGENCY_NUMBER })}</p>
+                    <button
+                        onClick={handleRetryActivation}
+                        className="mt-4 h-12 w-full rounded-2xl bg-red-600 text-sm font-black uppercase tracking-widest text-white active:scale-95 transition-transform"
+                    >
+                        {t('sos_hold.retry')}
+                    </button>
+                </div>
+            )}
+
+            {/* Diálogo in-app de llamada al 112. Aparece nada más activarse el SOS.
+                No saca al usuario de la app; el aviso a contactos ya está
+                corriendo, esto solo decide la llamada. */}
             {show112Dialog && (
-                <div className="fixed inset-0 z-[120] flex items-center justify-center p-6 bg-black/80 backdrop-blur-md animate-fade-in">
+                <div
+                    className="fixed inset-0 z-[120] flex items-center justify-center p-6 bg-black/80 backdrop-blur-md animate-fade-in"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="sos-112-title"
+                    aria-describedby="sos-112-body"
+                >
                     <div className="w-full max-w-[340px] bg-[#141414] border border-white/10 rounded-3xl p-7 text-center shadow-2xl">
                         <div className="size-16 rounded-2xl bg-red-600/20 border border-red-500/30 flex items-center justify-center mx-auto mb-5">
-                            <Phone size={30} className="text-red-500" />
+                            <Phone size={30} className="text-red-500" aria-hidden="true" />
                         </div>
-                        <h2 className="text-2xl font-black text-white mb-2">¿Quieres llamar al 112?</h2>
-                        <p className="text-white/50 text-sm mb-7">Se abrirá el marcador para llamar a emergencias.</p>
+                        <h2 id="sos-112-title" className="text-2xl font-black text-white mb-2">{t('sos_hold.call112_title', { number: EMERGENCY_NUMBER })}</h2>
+                        <p id="sos-112-body" className="text-white/50 text-sm mb-7">{t('sos_hold.call112_body')}</p>
                         <div className="flex gap-3">
                             <button
                                 onClick={() => setShow112Dialog(false)}
                                 className="flex-1 h-14 rounded-2xl bg-white/10 text-white font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
                             >
-                                No
+                                {t('sos_hold.no')}
                             </button>
                             <button
-                                onClick={() => { setShow112Dialog(false); window.location.href = 'tel:112'; }}
+                                onClick={handleCall112}
                                 className="flex-1 h-14 rounded-2xl bg-red-600 text-white font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
                             >
-                                Sí
+                                {t('sos_hold.yes')}
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* El marcador no se abrió (o es un build de pruebas): el número, en
+                grande y sin depender de nada más. */}
+            {manual112 && (
+                <div
+                    className="fixed inset-0 z-[130] flex items-center justify-center p-6 bg-black/90 backdrop-blur-md"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="sos-112-manual-title"
+                >
+                    <div className="w-full max-w-[340px] bg-[#141414] border border-white/10 rounded-3xl p-7 text-center shadow-2xl">
+                        <h2 id="sos-112-manual-title" className="text-xl font-black uppercase tracking-tight text-white">
+                            {t('sos_hold.call112_manual_title', { number: EMERGENCY_NUMBER })}
+                        </h2>
+                        <p className="my-4 text-8xl font-black leading-none text-red-500">{EMERGENCY_NUMBER}</p>
+                        <p className="text-sm text-white/60 mb-7">
+                            {manual112 === 'simulated' ? t('sos_hold.call112_simulated', { number: EMERGENCY_NUMBER }) : t('sos_hold.call112_manual_body')}
+                        </p>
+                        <button
+                            onClick={() => setManual112(null)}
+                            className="h-14 w-full rounded-2xl bg-white/10 text-white font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
+                        >
+                            {t('sos_hold.close')}
+                        </button>
                     </div>
                 </div>
             )}
