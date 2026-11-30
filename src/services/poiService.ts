@@ -1,6 +1,10 @@
-// POI Service - Fetch nearby places using Mapbox Geocoding API
-import { isBlocked, track } from './mapboxBudget';
-import { allow, sanitizeQuery } from './rateLimiter';
+// POI Service — lugares cercanos para el mapa.
+//
+// SIN COSTE: antes consultaba la API de Geocoding v5 de Mapbox (8 llamadas por
+// carga de mapa, facturables). Ahora sale de nuestra propia tabla
+// `business_listings` de Supabase. No se hace NINGUNA llamada a Mapbox
+// Geocoding desde aquí (ni v5 ni v6): está prohibido por coste.
+import { supabase } from './supabaseClient';
 
 // ── POI cache: coarse grid (2 decimal ≈ 1 km) + category, 30-min TTL ──
 const _poiCache = new Map<string, { data: POI[]; expiresAt: number }>();
@@ -36,11 +40,18 @@ const categoryConfig: Record<POICategory, { icon: string; label: string; types: 
 
 export type POICategoryExtended = POICategory | 'landmark' | 'monument' | 'museum' | 'attraction';
 
-const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+/** Mapea la categoría libre de un negocio a una categoría de POI conocida. */
+function toPOICategory(raw: string | null | undefined): POICategory {
+    const c = (raw ?? '').toLowerCase();
+    for (const [id, cfg] of Object.entries(categoryConfig) as [POICategory, typeof categoryConfig[POICategory]][]) {
+        if (cfg.types.some(t => c.includes(t))) return id;
+    }
+    return 'shop';
+}
 
 /**
- * Get nearby POIs using Mapbox Geocoding API
- * Includes landmarks and monuments for better map richness
+ * Lugares cercanos (negocios destacados de RedCarpet dentro del radio).
+ * Gratis: solo consulta Supabase.
  */
 export async function getNearbyPOIs(
     lat: number,
@@ -48,156 +59,45 @@ export async function getNearbyPOIs(
     radiusMeters: number = 2000,
     category?: POICategory
 ): Promise<POI[]> {
-    if (!MAPBOX_TOKEN) {
-        console.warn('Mapbox token not found, falling back to empty POIs');
-        return [];
-    }
-
     // ── Cache check ───────────────────────────────────────
-    const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)},${category ?? 'all'}`;
+    const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)},${radiusMeters},${category ?? 'all'}`;
     const cached = _poiCache.get(cacheKey);
     if (cached && Date.now() < cached.expiresAt) return cached.data;
 
-    // ── Budget + rate guard ───────────────────────────────
-    if (isBlocked() || !allow('geocode_v5', 40)) {
-        console.warn('[POI] Mapbox calls blocked — budget or rate limit reached.');
-        return cached?.data ?? [];
-    }
-
     try {
-        // Broad search for POIs and landmarks - More aggressive to avoid empty results
-        const queries = category
-            ? [categoryConfig[category].types[0]]
-            : ['landmark', 'park', 'university', 'museum', 'monument', 'square', 'market', 'church', 'school', 'hospital', 'restaurant', 'cafe', 'shop', 'pharmacy', 'poi'];
+        const padLat = radiusMeters / 110_540;
+        const padLng = radiusMeters / (111_320 * Math.max(0.05, Math.cos((lat * Math.PI) / 180)));
 
-        const batchedQueries = queries.slice(0, 8);
+        const { data, error } = await supabase
+            .from('business_listings')
+            .select('id, name, category, address, lat, lng')
+            .eq('is_active', true)
+            .gte('lat', lat - padLat).lte('lat', lat + padLat)
+            .gte('lng', lng - padLng).lte('lng', lng + padLng)
+            .limit(200);
+        if (error) throw error;
 
-        // Track before firing (we know how many calls we're about to make)
-        track('geocode_v5', batchedQueries.length);
+        const result: POI[] = (data ?? [])
+            .map((b: any) => {
+                const poiCategory = toPOICategory(b.category);
+                return {
+                    id: `biz-${b.id}`,
+                    name: b.name || 'Lugar',
+                    category: poiCategory,
+                    categoryIcon: categoryConfig[poiCategory].icon,
+                    address: b.address || 'Dirección no disponible',
+                    lat: b.lat,
+                    lng: b.lng,
+                    distance: calculateDistance(lat, lng, b.lat, b.lng),
+                } as POI;
+            })
+            .filter((p: POI) => (!category || p.category === category) && p.distance! <= radiusMeters)
+            .sort((a: POI, b: POI) => (a.distance || 0) - (b.distance || 0));
 
-        // We'll combine multiple queries to ensure landmark and POI richness
-        const responses = await Promise.all(batchedQueries.map(q =>
-            fetch(
-                `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?` +
-                `proximity=${lng},${lat}&` +
-                `types=poi&` +
-                `access_token=${MAPBOX_TOKEN}&` +
-                `limit=12`
-            ).then(r => r.json())
-        ));
-
-        const allFeatures = responses.flatMap(r => r.features || []);
-
-        // Deduplicate features by ID
-        const uniqueFeatures = Array.from(new Map(allFeatures.map(f => [f.id, f])).values());
-
-        const pois: POI[] = uniqueFeatures.map((f: any) => {
-            const [poiLng, poiLat] = f.center;
-            const distance = calculateDistance(lat, lng, poiLat, poiLng);
-
-            // Extract category info from Mapbox properties
-            const mbtypes = (f.properties?.category || '').toLowerCase();
-            const mbtext = (f.text || '').toLowerCase();
-            const mbplaceType = (f.place_type?.[0] || '').toLowerCase();
-
-            let poiCategory: POICategory = 'shop'; // default
-
-            if (mbtypes.includes('restaurant') || mbtypes.includes('food')) poiCategory = 'restaurant';
-            else if (mbtypes.includes('cafe') || mbtext.includes('café') || mbtypes.includes('coffee')) poiCategory = 'cafe';
-            else if (mbtypes.includes('park') || mbtypes.includes('garden')) poiCategory = 'park';
-            else if (mbtypes.includes('hospital') || mbtypes.includes('medical')) poiCategory = 'hospital';
-            else if (mbtypes.includes('pharmacy')) poiCategory = 'pharmacy';
-            else if (mbtypes.includes('gym') || mbtypes.includes('fitness')) poiCategory = 'gym';
-            else if (mbtypes.includes('bar') || mbtypes.includes('pub')) poiCategory = 'bar';
-            else if (mbtypes.includes('hotel') || mbtypes.includes('lodging')) poiCategory = 'hotel';
-            else if (mbtypes.includes('university') || mbtypes.includes('college') || mbtext.includes('universidad') || mbtext.includes('campus')) poiCategory = 'university';
-            else if (mbtypes.includes('museum')) poiCategory = 'museum';
-            else if (mbtypes.includes('landmark') || mbtypes.includes('monument') || mbtypes.includes('attraction')) poiCategory = 'monument';
-
-            // Special handling for landmarks (High priority icons)
-            let iconOverride = categoryConfig[poiCategory].icon;
-            if (poiCategory === 'university') iconOverride = 'school';
-            if (poiCategory === 'museum') iconOverride = 'museum';
-            if (poiCategory === 'monument') iconOverride = 'account_balance';
-            if (mbtypes.includes('attraction')) iconOverride = 'local_activity';
-
-            return {
-                id: f.id,
-                name: f.text_es || f.text || 'Lugar desconocido',
-                category: poiCategory,
-                categoryIcon: iconOverride,
-                address: f.properties?.address || f.place_name?.split(',')[0] || 'Dirección no disponible',
-                lat: poiLat,
-                lng: poiLng,
-                distance
-            };
-        });
-
-        // Filter and sort by distance
-        const result = pois
-            .filter(p => p.distance! <= radiusMeters)
-            .sort((a, b) => (a.distance || 0) - (b.distance || 0));
-
-        // Store in cache
         _poiCache.set(cacheKey, { data: result, expiresAt: Date.now() + POI_TTL_MS });
         return result;
-
     } catch (e) {
         console.error('Error fetching nearby POIs:', e);
-        return [];
-    }
-}
-
-/**
- * Search POIs by query text using Mapbox Geocoding API
- */
-export async function searchPOIs(query: string, lat: number, lng: number): Promise<POI[]> {
-    const clean = sanitizeQuery(query);
-    if (!clean || !MAPBOX_TOKEN) return [];
-    if (isBlocked() || !allow('geocode_v5', 40)) return [];
-
-    try {
-        track('geocode_v5');
-        const response = await fetch(
-            `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(clean)}.json?` +
-            `proximity=${lng},${lat}&` +
-            `types=address,place,poi,neighborhood&` +
-            `access_token=${MAPBOX_TOKEN}&` +
-            `limit=10`
-        );
-
-        if (!response.ok) throw new Error('Mapbox search error');
-
-        const data = await response.json();
-        if (!data.features) return [];
-
-        return data.features.map((f: any) => {
-            const [poiLng, poiLat] = f.center;
-            const distance = calculateDistance(lat, lng, poiLat, poiLng);
-
-            // Basic category inference for search results
-            const mbtypes = f.properties?.category || '';
-            let poiCategory: POICategory = 'shop';
-            if (mbtypes.includes('restaurant')) poiCategory = 'restaurant';
-            else if (mbtypes.includes('cafe')) poiCategory = 'cafe';
-            
-            // For addresses, use the formatted place name parts rather than POI names
-            const isAddress = f.place_type?.includes('address') || f.place_type?.includes('place');
-            const primaryName = isAddress ? (f.place_name?.split(',')[0] || f.text) : (f.text_es || f.text);
-
-            return {
-                id: f.id,
-                name: primaryName,
-                category: poiCategory,
-                categoryIcon: categoryConfig[poiCategory].icon,
-                address: f.place_name?.split(',').slice(1).join(',').trim() || f.place_name,
-                lat: poiLat,
-                lng: poiLng,
-                distance
-            };
-        });
-    } catch (e) {
-        console.error('Error searching POIs:', e);
         return [];
     }
 }

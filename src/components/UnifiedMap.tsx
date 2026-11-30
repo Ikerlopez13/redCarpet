@@ -18,6 +18,7 @@ import { getNearbyBusStops, getNearbyMetroStations, type BusStop, type MetroStat
 import { getNearbyPOIs, type POI } from '../services/poiService';
 import { getSafeZones, type SafeZone } from '../services/locationService';
 import { track as trackMapboxSpend } from '../services/mapboxBudget';
+import { BASE_STYLE_URL, applyStandardLook } from '../services/mapStyle';
 import { Geolocation } from '../services/consentedGeolocation';
 import { Preferences } from '@capacitor/preferences';
 import { supabase } from '../services/supabaseClient';
@@ -105,7 +106,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
     const mapRef = useRef<MapRef>(null);
     const [showTraffic, setShowTraffic] = useState(true);
     const [activeZoneId, setActiveZoneId] = useState<string | null>(null);
-    const [viewState, setViewState] = useState({ ...DEFAULT_VIEW, pitch: 0, bearing: 0 });
+    const [viewState, setViewState] = useState({ ...DEFAULT_VIEW, pitch: 60, bearing: 0 }); // 3D por defecto
     const [busStops, setBusStops] = useState<BusStop[]>([]);
     const [metroStations, setMetroStations] = useState<MetroStation[]>([]);
     const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
@@ -120,7 +121,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
             map.flyTo({
                 center: [focusPoint.lng, focusPoint.lat],
                 zoom: focusPoint.zoom ?? 16,
-                pitch: 0,
+                pitch: is3DRef.current ? 60 : 0,
                 bearing: 0,
                 duration: 1200,
                 essential: true,
@@ -132,7 +133,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                 latitude: focusPoint.lat,
                 longitude: focusPoint.lng,
                 zoom: focusPoint.zoom ?? Math.max(prev.zoom, 16),
-                pitch: 0,
+                pitch: is3DRef.current ? 60 : 0,
                 bearing: 0,
             }));
         }
@@ -166,7 +167,13 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
     const [incidenceZones, setIncidenceZones] = useState<any[]>([]);
     const [selectedBusiness, setSelectedBusiness] = useState<BusinessListing | null>(null);
     const [safeZones, setSafeZones] = useState<SafeZone[]>([]);
-    const [is3D, setIs3D] = useState(false);
+    const [is3D, setIs3D] = useState(true); // 3D por defecto
+    const is3DRef = useRef(true);
+    // Edificios 3D (Mapbox Standard) solo en modo 3D: el 2D queda limpio y ligero.
+    useEffect(() => {
+        is3DRef.current = is3D;
+        applyStandardLook(mapRef.current?.getMap(), { buildings3d: is3D });
+    }, [is3D]);
     const [userLocation, setUserLocation] = useState<{ lat: number, lng: number } | null>(null);
     const [isTrackingUser, setIsTrackingUser] = useState(true);
     const geoControlRef = useRef<any>(null);
@@ -318,7 +325,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                     if (cachedStr) {
                         const cached = JSON.parse(cachedStr);
                         setUserLocation({ lat: cached.lat, lng: cached.lng });
-                        setViewState(prev => ({ ...prev, latitude: cached.lat, longitude: cached.lng, zoom: 17, pitch: 0 }));
+                        setViewState(prev => ({ ...prev, latitude: cached.lat, longitude: cached.lng, zoom: 17, pitch: is3DRef.current ? 60 : 0 }));
                     }
                 } catch { /* ignore */ }
 
@@ -336,7 +343,7 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                 if (initialPos) {
                     const { latitude, longitude } = initialPos.coords;
                     setUserLocation({ lat: latitude, lng: longitude });
-                    setViewState(prev => ({ ...prev, latitude, longitude, zoom: 17, pitch: 0 }));
+                    setViewState(prev => ({ ...prev, latitude, longitude, zoom: 17, pitch: is3DRef.current ? 60 : 0 }));
                     await Preferences.set({ key: 'LAST_KNOWN_LOCATION', value: JSON.stringify({ lat: latitude, lng: longitude }) });
                 }
 
@@ -384,13 +391,11 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                 latitude: userLocation.lat,
                 longitude: userLocation.lng,
                 zoom: 18, // Zoom in for "Grandmother-friendly" detail
-                pitch: 0,  // Force cenital view
+                pitch: is3DRef.current ? 60 : 0, // respeta el modo 3D/2D elegido
                 bearing: 0 // Reset rotation to North
             }));
-            setIs3D(false);
         } else {
-            setViewState(prev => ({ ...prev, zoom: 18, pitch: 0, bearing: 0 }));
-            setIs3D(false);
+            setViewState(prev => ({ ...prev, zoom: 18, pitch: is3DRef.current ? 60 : 0, bearing: 0 }));
         }
     }, [userLocation, showRoutes]);
 
@@ -424,15 +429,11 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
         }
     }, [showPOIs, viewState.latitude, viewState.longitude]); // Depend on view center
 
-    // Force cenital view (2D) when showing routes
+    // Rutas visibles: vista 3D inclinada para ver edificios y la ruta en relieve.
     useEffect(() => {
         if (showRoutes && routeGeometry) {
-            setViewState(prev => ({
-                ...prev,
-                pitch: 0,
-                bearing: 0
-            }));
-            setIs3D(false);
+            setViewState(prev => ({ ...prev, pitch: 60, bearing: 0 }));
+            setIs3D(true);
         }
     }, [showRoutes, routeGeometry]);
 
@@ -448,10 +449,10 @@ export const UnifiedMap: React.FC<UnifiedMapProps> = ({
                 ref={mapRef}
                 {...viewState}
                 reuseMaps
-                onLoad={() => trackMapboxSpend('map_load')}
+                onLoad={evt => { trackMapboxSpend('map_load'); applyStandardLook(evt.target, { buildings3d: is3DRef.current }); }}
                 onMove={evt => setViewState(evt.viewState)}
                 onMoveStart={evt => { if (evt.originalEvent) setIsTrackingUser(false); }}
-                mapStyle="mapbox://styles/mapbox/dark-v11"
+                mapStyle={BASE_STYLE_URL}
                 mapboxAccessToken={MAPBOX_TOKEN}
                 style={{ width: '100%', height: '100%' }}
                 attributionControl={false}

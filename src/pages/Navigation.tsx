@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import Map, { Marker } from 'react-map-gl/mapbox';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { RouteLine } from '../components/map/RouteLine';
+import { BASE_STYLE_URL, applyStandardLook } from '../services/mapStyle';
 import { IncidenceZones } from '../components/map/IncidenceZone';
 import { AuthorityAlerts } from '../components/map/AuthorityAlerts';
 import { getRoute, getAlternativeRoutes, formatDuration, formatDistance, type RouteStep } from '../services/directionsService';
@@ -449,7 +450,8 @@ export const NavigationView: React.FC<NavigationViewProps> = ({
                 <Map
                     {...viewState}
                     onMove={evt => setViewState(evt.viewState)}
-                    mapStyle="mapbox://styles/mapbox/navigation-night-v1"
+                    mapStyle={BASE_STYLE_URL}
+                    onLoad={e => applyStandardLook(e.target, { night: true, buildings3d: true })}
                     mapboxAccessToken={MAPBOX_TOKEN}
                     style={{ width: '100%', height: '100%' }}
                     attributionControl={false}

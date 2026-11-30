@@ -82,15 +82,81 @@ const DIRECTIONS_PER_MINUTE = 60;
 /**
  * Get a route from Mapbox Directions API
  */
+// Caché de rutas: la misma ruta (mismo perfil y mismos puntos) en 5 min no vuelve
+// a facturar una petición a Mapbox. Recalcular al cambiar de pantalla o al
+// reabrir el mapa es lo que más llamadas inútiles generaba.
+const ROUTE_CACHE_TTL_MS = 5 * 60 * 1000;
+const _routeCache = new Map<string, { route: RouteResult | null; expiresAt: number }>();
+
+function cachedRoute(key: string): RouteResult | null | undefined {
+    const hit = _routeCache.get(key);
+    if (!hit) return undefined;
+    if (Date.now() >= hit.expiresAt) { _routeCache.delete(key); return undefined; }
+    return hit.route;
+}
+
+function storeRoute(key: string, route: RouteResult | null) {
+    _routeCache.set(key, { route, expiresAt: Date.now() + ROUTE_CACHE_TTL_MS });
+}
+
+/**
+ * Ruta con paradas intermedias en UNA sola petición a Directions (Mapbox cobra
+ * por petición, no por waypoint). Sustituye a N peticiones de tramo.
+ */
+export async function getRouteThrough(points: Coordinate[], mode: string = 'walking'): Promise<RouteResult | null> {
+    if (points.length < 2 || points.length > 25) return null;
+    const profile = PROFILE_MAP[mode] || 'walking';
+    const coords = points.map(p => `${p.lng},${p.lat}`).join(';');
+    const key = `${profile}|${coords}`;
+    const cached = cachedRoute(key);
+    if (cached !== undefined) return cached;
+    if (isBlocked() || !allow('directions', DIRECTIONS_PER_MINUTE)) return null;
+
+    try {
+        track('directions');
+        const data = await fetchDirectionsProxy(profile, coords, false);
+        if (!data?.routes?.length) return null;
+        const route = data.routes[0];
+        const result: RouteResult = {
+            distance: route.distance,
+            duration: route.duration,
+            geometry: route.geometry,
+            // Todos los tramos (legs), no solo el primero.
+            steps: route.legs.flatMap((leg: any) => leg.steps.map((step: any) => ({
+                instruction: step.maneuver.instruction || 'Continúa recto',
+                distance: step.distance,
+                duration: step.duration,
+                name: step.name || 'Sin nombre',
+                maneuver: {
+                    type: step.maneuver.type,
+                    instruction: step.maneuver.instruction || 'Continúa recto',
+                    modifier: step.maneuver.modifier,
+                    bearing_after: step.maneuver.bearing_after,
+                    bearing_before: step.maneuver.bearing_before,
+                    location: step.maneuver.location
+                }
+            })))
+        };
+        storeRoute(key, result);
+        return result;
+    } catch (error) {
+        console.error('Error fetching multi-stop route:', error);
+        return null;
+    }
+}
+
 export async function getRoute(
     origin: Coordinate,
     destination: Coordinate,
     mode: string = 'walking'
 ): Promise<RouteResult | null> {
-    if (isBlocked() || !allow('directions', DIRECTIONS_PER_MINUTE)) return null;
-
     const profile = PROFILE_MAP[mode] || 'walking';
     const coords = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`;
+    const key = `${profile}|${coords}`;
+    const cached = cachedRoute(key);
+    if (cached !== undefined) return cached;
+
+    if (isBlocked() || !allow('directions', DIRECTIONS_PER_MINUTE)) return null;
 
     try {
         track('directions');
@@ -98,7 +164,7 @@ export async function getRoute(
 
         if (data && data.routes && data.routes.length > 0) {
             const route = data.routes[0];
-            return {
+            const result: RouteResult = {
                 distance: route.distance,
                 duration: route.duration,
                 geometry: route.geometry,
@@ -117,6 +183,8 @@ export async function getRoute(
                     }
                 }))
             };
+            storeRoute(key, result);
+            return result;
         }
         return null;
     } catch (error) {
@@ -394,35 +462,6 @@ function avoidanceWaypointVariants(
         .flatMap(b => [[b.left], [b.right]]);
 }
 
-// Fuerza una ruta paralela DISTINTA con un offset perpendicular MODERADO
-// (~300-700m → calle/avenida paralela, limpia). A diferencia de los antiguos
-// offsets de hasta 3 km (que hacían "nudos"), esto empuja la ruta un par de
-// manzanas y Mapbox la reengancha por un corredor paralelo real. Se usa solo
-// como respaldo cuando Mapbox no devuelve ninguna alternativa distinta, para
-// garantizar que Inteligente y Rápida nunca sean idénticas.
-function forcedParallelVariants(origin: Coordinate, destination: Coordinate): Coordinate[][] {
-    const mPerDegLat = 111320;
-    const latRef = (origin.lat + destination.lat) / 2;
-    const mPerDegLng = 111320 * Math.cos((latRef * Math.PI) / 180);
-    const ox = origin.lng * mPerDegLng, oy = origin.lat * mPerDegLat;
-    const dx = destination.lng * mPerDegLng - ox;
-    const dy = destination.lat * mPerDegLat - oy;
-    const length = Math.hypot(dx, dy);
-    if (length < 1) return [];
-    const nx = -dy / length, ny = dx / length;
-    const point = (fraction: number, offset: number): Coordinate => ({
-        lng: (ox + dx * fraction + nx * offset) / mPerDegLng,
-        lat: (oy + dy * fraction + ny * offset) / mPerDegLat,
-    });
-    const off = Math.max(300, Math.min(700, length * 0.14));
-    return [
-        [point(0.5, off)],
-        [point(0.5, -off)],
-        [point(0.4, off), point(0.6, off)],
-        [point(0.4, -off), point(0.6, -off)],
-    ];
-}
-
 function routesAreEquivalent(a: RouteResult, b: RouteResult): boolean {
     const ac: number[][] = a.geometry.coordinates;
     const bc: number[][] = b.geometry.coordinates;
@@ -449,38 +488,89 @@ function routesAreEquivalent(a: RouteResult, b: RouteResult): boolean {
     return overlapRatio(ac, bc) >= 0.8 && overlapRatio(bc, ac) >= 0.8;
 }
 
+// ---- Ruta segura ("Inteligente") ------------------------------------------
+// Coste acotado: como mucho 3 peticiones a Directions por cálculo (antes hasta
+// 9), todas cacheadas 5 min.
+//  1. Petición base con alternatives=true: Mapbox devuelve rutas REALES.
+//  2. Solo si ninguna opción evita el peligro (caminando), se piden 2 desvíos
+//     para la zona peor (uno a cada lado), sin alternativas.
+//  3. Cada candidato se puntúa por peligro real y se descartan bucles (la ruta
+//     vuelve a pasar por un mismo punto tras recorrer >250 m) y rodeos largos.
+//  4. Inteligente = candidata MÁS SEGURA que la rápida y distinta de ella, que
+//     tarde como mucho un 25% más. Si ninguna es estrictamente más segura, se
+//     muestra la rápida y se marca. Sin datos de seguridad en la zona, se ofrece
+//     la alternativa distinta más corta (marcada como sin datos).
+const MAX_SMART_DETOUR = 1.25;
+const LOOP_CELL_M = 15;
+const LOOP_MIN_PATH_M = 250;
+const MAX_DETOUR_DISTANCE_FACTOR = 1.4;
+
+const _altCache = new Map<string, { value: AlternativeRoutes; expiresAt: number }>();
+const ALT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export type SafeRouteReason = 'safer' | 'same_as_fast' | 'no_safety_data';
+
+export type AlternativeRoutes = {
+    safe: (RouteResult & { dangerCount: number; safeReason: SafeRouteReason }) | null;
+    fast: (RouteResult & { dangerCount: number }) | null;
+};
+
+function mapApiRoute(route: any): RouteResult {
+    return {
+        distance: route.distance,
+        duration: route.duration,
+        geometry: route.geometry,
+        steps: route.legs.flatMap((leg: any) => leg.steps.map((step: any) => ({
+            instruction: step.maneuver.instruction || 'Continúa',
+            distance: step.distance,
+            duration: step.duration,
+            name: step.name || '',
+            maneuver: step.maneuver
+        })))
+    };
+}
+
+/**
+ * Detecta bucles: la ruta vuelve a pasar por una celda de 15 m que ya visitó,
+ * habiendo recorrido más de 250 m desde la primera visita. Eso son "nudos".
+ */
+export function hasLoop(route: RouteResult): boolean {
+    const coords = route.geometry?.coordinates as number[][] | undefined;
+    if (!coords || coords.length < 3) return false;
+    const seen = new Map<string, number>();
+    let path = 0;
+    let prev: number[] | null = null;
+    for (const c of coords) {
+        if (prev) path += getHaversineDistance(prev[1], prev[0], c[1], c[0]);
+        prev = c;
+        const y = Math.floor((c[1] * 111320) / LOOP_CELL_M);
+        const x = Math.floor((c[0] * 111320 * Math.cos((c[1] * Math.PI) / 180)) / LOOP_CELL_M);
+        const key = `${x},${y}`;
+        const first = seen.get(key);
+        if (first === undefined) seen.set(key, path);
+        else if (path - first > LOOP_MIN_PATH_M) return true;
+    }
+    return false;
+}
+
 export async function getAlternativeRoutes(
     origin: Coordinate,
     destination: Coordinate,
     baseMode: string = 'walking'
-): Promise<{
-    safe: (RouteResult & { dangerCount: number }) | null;
-    fast: (RouteResult & { dangerCount: number }) | null;
-}> {
+): Promise<AlternativeRoutes> {
     const profile = PROFILE_MAP[baseMode] || 'walking';
+    const cacheKey = `${profile}|${origin.lng.toFixed(5)},${origin.lat.toFixed(5)}|${destination.lng.toFixed(5)},${destination.lat.toFixed(5)}`;
+    const cachedAlt = _altCache.get(cacheKey);
+    if (cachedAlt && Date.now() < cachedAlt.expiresAt) return cachedAlt.value;
 
-    const fetchWithWaypoints = async (waypoints: Coordinate[]): Promise<RouteResult[]> => {
+    const fetchRoutes = async (waypoints: Coordinate[], alternatives: boolean): Promise<RouteResult[]> => {
         if (isBlocked() || !allow('directions', DIRECTIONS_PER_MINUTE)) return [];
-        const coords = [origin, ...waypoints, destination]
-            .map(p => `${p.lng},${p.lat}`)
-            .join(';');
-
+        const coords = [origin, ...waypoints, destination].map(p => `${p.lng},${p.lat}`).join(';');
         try {
             track('directions');
-            const data = await fetchDirectionsProxy(profile, coords, true);
-            if (!data || !data.routes || data.routes.length === 0) return [];
-            return data.routes.map((route: any) => ({
-                distance: route.distance,
-                duration: route.duration,
-                geometry: route.geometry,
-                steps: route.legs.flatMap((leg: any) => leg.steps.map((step: any) => ({
-                    instruction: step.maneuver.instruction || 'Continúa',
-                    distance: step.distance,
-                    duration: step.duration,
-                    name: step.name || '',
-                    maneuver: step.maneuver
-                })))
-            }));
+            const data = await fetchDirectionsProxy(profile, coords, alternatives);
+            if (!data?.routes?.length) return [];
+            return data.routes.map(mapApiRoute);
         } catch {
             return [];
         }
@@ -488,8 +578,6 @@ export async function getAlternativeRoutes(
 
     try {
         const isWalking = baseMode === 'walking';
-
-        // bbox around the trip, padded ~1km, to fetch authority alerts once
         const pad = 0.01;
         const bbox = {
             minLng: Math.min(origin.lng, destination.lng) - pad,
@@ -498,217 +586,123 @@ export async function getAlternativeRoutes(
             maxLat: Math.max(origin.lat, destination.lat) + pad
         };
 
-        // STEP 1 — fetch the safety data FIRST so we can build waypoints that
-        // actively route AROUND the danger zones on the direct corridor.
         const [
             { data: dangerZones },
             authorityAlerts,
             scoreFeatures,
         ] = await Promise.all([
-            // mirrored authority alerts (authority_alert_id set) are already
-            // penalised via authorityPenalty — exclude them here to avoid
-            // counting the same alert twice
+            // alertas espejo de autoridad ya se penalizan vía authorityPenalty: no contar dos veces
             isWalking ? supabase.from('danger_zones').select('*').is('authority_alert_id', null).or(`expires_at.gte.${new Date().toISOString()},expires_at.is.null`) : Promise.resolve({ data: [] }),
             isWalking ? getLiveAuthorityAlerts(bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat) : Promise.resolve([]),
             isWalking ? loadNeighborhoodScores() : Promise.resolve([]),
         ]);
-
-        // STEP 2 — targeted detours around blocking danger zones (walking only).
-        // Solo rodeamos alertas MALAS; las buenas (acceso seguro, zona inclusiva,
-        // autoridades) no se esquivan.
-        const avoidanceVariants = (isWalking && dangerZones)
-            ? avoidanceWaypointVariants(
-                origin,
-                destination,
-                (dangerZones as any[])
-                    .filter(z => !isPositiveIncident(z.description))
-                    .map(z => ({ lat: z.lat, lng: z.lng, radius: z.radius || 100 }))
-            )
-            : [];
-        // Los desvíos laterales artificiales eran la causa principal de los "nudos"
-        // (zig-zags): forzaban a Mapbox a salirse de la ruta lógica para tocar un
-        // punto perpendicular. Ahora SOLO desviamos para rodear una zona de peligro
-        // real; si no hay peligro, nos fiamos de la ruta directa + las alternativas
-        // REALES de Mapbox (alternatives:true), que siguen calles de verdad.
-        const waypointVariants = avoidanceVariants;
-
-        // STEP 3 — fetch the direct route + every waypoint variant in parallel.
-        const [directRoutes, ...waypointRouteSets] = await Promise.all([
-            fetchWithWaypoints([]),
-            ...waypointVariants.map(wps => fetchWithWaypoints(wps))
-        ]);
-
-        const allRawRoutes = [directRoutes, ...waypointRouteSets].flat();
-        // Descartar rodeos excesivos: un waypoint lateral que obliga a un bucle
-        // ("nudos"/cruces raros) genera una ruta mucho más larga que la directa.
-        // Cualquier ruta >1,8× la directa se descarta (la directa siempre pasa).
-        const directDistance = directRoutes.reduce(
-            (min, r) => Math.min(min, r.distance),
-            Infinity
-        );
-        const maxDetour = Number.isFinite(directDistance) ? directDistance * 1.4 : Infinity;
-        const allRoutes = allRawRoutes.filter(
-            r => isValidRoute(r, origin, destination) && r.distance <= maxDetour
-        );
-
-        // Cuenta zonas cruzadas separando MALAS (a evitar) de BUENAS (a preferir).
-        // La ruta segura solo esquiva las malas; las buenas (acceso seguro, zona
-        // inclusiva, autoridades presentes) suman un pequeño bonus, no penalizan.
-        const countZoneIntersections = (route: RouteResult) => {
-            const result = { bad: 0, good: 0 };
-            if (!route.geometry || !dangerZones) return result;
-            const coords = route.geometry.coordinates;
-            dangerZones.forEach((zone: any) => {
-                const hit = coords.some((c: any) =>
-                    getHaversineDistance(c[1], c[0], zone.lat, zone.lng) < (zone.radius || 100)
-                );
-                if (!hit) return;
-                if (isPositiveIncident(zone.description)) result.good++;
-                else result.bad++;
-            });
-            return result;
-        };
-
-        // Deduplicate using several points along the geometry. Comparing only
-        // the midpoint collapsed genuinely different long routes.
-        type ScoredRoute = RouteResult & { dangerCount: number; goodCount: number; safety: RouteSafetyMetrics };
-        const uniqueRoutes: ScoredRoute[] = [];
-        for (const route of allRoutes) {
-            const isDuplicate = uniqueRoutes.some(u => routesAreEquivalent(route, u));
-            if (!isDuplicate) {
-                const zc = countZoneIntersections(route);
-                uniqueRoutes.push({
-                    ...route,
-                    dangerCount: zc.bad,
-                    goodCount: zc.good,
-                    safety: computeRouteSafetyMetrics(route, authorityAlerts, scoreFeatures)
-                });
-            }
-        }
-
-        if (uniqueRoutes.length === 0) {
-            return { safe: null, fast: null };
-        }
-
-        // Active street closures are impassable: drop blocked routes when an
-        // open alternative exists (never leave the user without a route).
-        const openRoutes = uniqueRoutes.filter(r => !r.safety.blockedByClosure);
-        const candidates = openRoutes.length > 0 ? openRoutes : uniqueRoutes;
-        type ScoredR = typeof candidates[number];
-        if (openRoutes.length === 0 && uniqueRoutes.some(r => r.safety.blockedByClosure)) {
-            console.warn('[Routing] All routes cross an active closure — returning best effort.');
-        }
-
+        const zones = (dangerZones ?? []) as any[];
+        const badZones = zones.filter(z => !isPositiveIncident(z.description));
+        const hasSafetyData = badZones.length > 0 || authorityAlerts.length > 0 || scoreFeatures.length > 0;
         const violetaWeight = isNightTime() ? 4 : 2;
 
-        // "Peligro real" = SOLO señales explícitas y fiables: zonas de peligro
-        // reportadas + alertas de autoridad, menos los bonus de puntos violeta y
-        // zonas buenas. El score de BARRIO se EXCLUYE aquí a propósito: es escaso y
-        // ruidoso fuera de las ciudades sembradas (p. ej. Barcelona) y NUNCA debe,
-        // por sí solo, justificar un rodeo — eso era lo que hacía que la ruta
-        // "inteligente" fuera en realidad más larga y peor.
-        const hardDanger = (r: ScoredRoute) =>
-            r.dangerCount * 5
-            + r.safety.authorityPenalty
-            - r.safety.violetaCount * violetaWeight
-            - r.goodCount * 2;
+        const score = (route: RouteResult): ScoredAlt => {
+            let bad = 0, good = 0;
+            for (const zone of zones) {
+                const hit = route.geometry.coordinates.some((c: any) =>
+                    getHaversineDistance(c[1], c[0], zone.lat, zone.lng) < (zone.radius || 100));
+                if (!hit) continue;
+                if (isPositiveIncident(zone.description)) good++; else bad++;
+            }
+            const safety = computeRouteSafetyMetrics(route, authorityAlerts, scoreFeatures);
+            // peligro real: zonas malas + alertas de autoridad − bonus (violeta, zonas buenas)
+            const hard = bad * 5 + safety.authorityPenalty - safety.violetaCount * violetaWeight - good * 2;
+            return {
+                ...route,
+                dangerCount: bad,
+                goodCount: good,
+                safety,
+                hard,
+                composite: hard + safety.barrioExposure / 10,
+                loop: hasLoop(route),
+            };
+        };
 
-        // Composite = peligro real + exposición de barrio (solo como desempate
-        // entre rutas que YA empatan en peligro real).
-        const compositeDanger = (r: ScoredRoute) =>
-            hardDanger(r) + r.safety.barrioExposure / 10;
+        // 1) Base: alternativas reales de Mapbox (1 petición).
+        const base = (await fetchRoutes([], true)).filter(r => isValidRoute(r, origin, destination));
+        if (base.length === 0) return { safe: null, fast: null };
+        const directDistance = Math.min(...base.map(r => r.distance));
+        const pool: ScoredAlt[] = [];
+        for (const r of base) {
+            if (!pool.some(p => routesAreEquivalent(p, r))) pool.push(score(r));
+        }
 
-        const byDuration = [...candidates].sort((a, b) => a.duration - b.duration);
-        const fastestRoute = byDuration[0];
-
-        // GARANTÍA de dos rutas distintas — con matices para no arruinar la
-        // Inteligente: si NINGÚN candidato difiere de la más rápida, forzamos una
-        // alternativa paralela SOLO en trayectos de ≥10 min. En trayectos cortos
-        // un rodeo forzado se enreda y "deja de ser inteligente", así que ahí se
-        // permite que se solapen. Además solo aceptamos la forzada si NO se alarga
-        // demasiado (≤1,3× la rápida); si el único paralelo es un lío, no se añade.
-        const pool: ScoredR[] = [...candidates];
-        const hasDistinct = pool.some(r => r !== fastestRoute && !routesAreEquivalent(r, fastestRoute));
-        const LONG_ENOUGH_TO_FORCE = 600; // segundos (10 min)
-        if (!hasDistinct && fastestRoute.duration >= LONG_ENOUGH_TO_FORCE) {
-            const forcedSets = await Promise.all(
-                forcedParallelVariants(origin, destination).map(wps => fetchWithWaypoints(wps))
-            );
-            for (const route of forcedSets.flat()) {
-                if (!isValidRoute(route, origin, destination)) continue;
-                // Rechazar rodeos que se enredan: la Inteligente no puede ser mucho
-                // más larga que la rápida solo por ser "distinta".
-                if (route.duration > fastestRoute.duration * 1.3) continue;
-                if (Number.isFinite(directDistance) && route.distance > directDistance * 1.35) continue;
-                if (pool.some(u => routesAreEquivalent(route, u))) continue;
-                const zc = countZoneIntersections(route);
-                pool.push({
-                    ...route,
-                    dangerCount: zc.bad,
-                    goodCount: zc.good,
-                    safety: computeRouteSafetyMetrics(route, authorityAlerts, scoreFeatures),
-                });
+        // 2) Desvíos (2 peticiones) solo si todas las opciones pasan por peligro real.
+        if (isWalking && badZones.length > 0 && pool.every(c => c.hard > 0)) {
+            const variants = avoidanceWaypointVariants(
+                origin,
+                destination,
+                badZones.map(z => ({ lat: z.lat, lng: z.lng, radius: z.radius || 100 }))
+            ).slice(0, 2); // zona peor: un desvío a cada lado
+            const sets = await Promise.all(variants.map(wps => fetchRoutes(wps, false)));
+            for (const r of sets.flat()) {
+                if (!isValidRoute(r, origin, destination)) continue;
+                if (r.distance > directDistance * MAX_DETOUR_DISTANCE_FACTOR) continue;
+                if (pool.some(p => routesAreEquivalent(p, r))) continue;
+                pool.push(score(r));
             }
         }
 
-        const byDanger = [...pool].sort((a, b) => {
-            const h = hardDanger(a) - hardDanger(b);
-            if (Math.abs(h) > 0.01) return h;           // evitar peligro real manda
-            const c = compositeDanger(a) - compositeDanger(b);
-            if (Math.abs(c) > 0.01) return c;           // luego barrio
-            return a.duration - b.duration;             // luego la más rápida
-        });
-        const safestCandidate = byDanger[0];
+        // 3) Descartar bucles y, si hay alternativa abierta, cierres de calle.
+        const valid = pool.filter(c => !c.loop);
+        if (valid.length === 0) return { safe: null, fast: null };
+        const open = valid.filter(c => !c.safety.blockedByClosure);
+        const candidates = open.length > 0 ? open : valid;
 
-        // Un rodeo SOLO se muestra como "Inteligente" cuando reduce el peligro REAL
-        // de forma apreciable respecto a la más rápida. Si no hay nada que evitar,
-        // no inventamos un camino más largo/retorcido: la ruta más lista ES la
-        // directa. Esto elimina los nudos inútiles y que la "inteligente" sea peor.
-        const MEANINGFUL_GAIN = 3;        // ~ una alerta/zona de peligro evitada
-        const MAX_SMART_DETOUR = 1.35;    // nunca >35% más lenta que la rápida
-        const reducesRealDanger =
-            hardDanger(safestCandidate) <= hardDanger(fastestRoute) - MEANINGFUL_GAIN
-            && !routesAreEquivalent(safestCandidate, fastestRoute)
-            && safestCandidate.duration <= fastestRoute.duration * MAX_SMART_DETOUR;
+        // 4) Rápida = la más corta.
+        const fast = [...candidates].sort((a, b) => a.duration - b.duration)[0];
 
-        let safeRoute: ScoredRoute;
-        if (reducesRealDanger) {
-            safeRoute = safestCandidate;   // el rodeo compensa: evita peligro real
+        // 5) Inteligente = distinta de la rápida, no más lenta que +25 %, y
+        //    ESTRICTAMENTE más segura (si hay datos de seguridad).
+        const distinct = candidates.filter(c =>
+            c !== fast
+            && !routesAreEquivalent(c, fast)
+            && c.duration <= fast.duration * MAX_SMART_DETOUR);
+
+        let safe: ScoredAlt | undefined;
+        let reason: SafeRouteReason;
+        if (hasSafetyData) {
+            const safer = distinct
+                .filter(c => c.hard < fast.hard || c.composite < fast.composite - 0.05)
+                .sort((a, b) => (a.hard - b.hard) || (a.composite - b.composite) || (a.duration - b.duration));
+            safe = safer[0];
+            reason = safe ? 'safer' : 'same_as_fast';
         } else {
-            // Nada relevante que evitar, pero SIEMPRE ofrecemos dos rutas distintas
-            // cuando es posible: cogemos la mejor alternativa REAL de Mapbox (sigue
-            // calles, nunca zig-zag), priorizando la más segura y luego la más
-            // corta. Ya están acotadas a ≤1,4× la directa, así que no hay rodeos
-            // absurdos. Solo si Mapbox no devolvió NINGUNA alternativa distinta,
-            // Inteligente = la más rápida (idénticas, inevitable).
-            const distinctAlts = pool
-                .filter(r => r !== fastestRoute && !routesAreEquivalent(r, fastestRoute))
-                .sort((a, b) => {
-                    const h = hardDanger(a) - hardDanger(b);
-                    if (Math.abs(h) > 0.01) return h;           // más segura primero
-                    const c = compositeDanger(a) - compositeDanger(b);
-                    if (Math.abs(c) > 0.01) return c;           // luego mejor barrio
-                    return a.duration - b.duration;             // luego más corta
-                });
-            // La Inteligente NO debe enredarse: si la mejor alternativa distinta es
-            // bastante más larga que la rápida (y no evita peligro real), es mejor
-            // que se solapen que mostrar un rodeo que "deja de ser inteligente".
-            const alt = distinctAlts[0];
-            safeRoute = (alt && alt.duration <= fastestRoute.duration * 1.35)
-                ? alt
-                : fastestRoute;
+            safe = [...distinct].sort((a, b) => a.duration - b.duration)[0];
+            reason = safe ? 'no_safety_data' : 'same_as_fast';
         }
+        if (!safe) safe = fast;
 
-        // Modalidades: Segura (safe) y Rápida (fast), dentro de Rutas Inteligentes.
-        return {
-            fast: fastestRoute,
-            safe: safeRoute
+        const result: AlternativeRoutes = {
+            fast: stripScore(fast),
+            safe: { ...stripScore(safe), safeReason: reason },
         };
-
+        _altCache.set(cacheKey, { value: result, expiresAt: Date.now() + ALT_CACHE_TTL_MS });
+        return result;
     } catch (error) {
         console.error('Error fetching alternative routes:', error);
         return { safe: null, fast: null };
     }
+}
+
+type ScoredAlt = RouteResult & {
+    dangerCount: number;
+    goodCount: number;
+    safety: RouteSafetyMetrics;
+    hard: number;
+    composite: number;
+    loop: boolean;
+};
+
+function stripScore(c: ScoredAlt): RouteResult & { dangerCount: number } {
+    const { goodCount, safety, hard, composite, loop, ...rest } = c;
+    void goodCount; void safety; void hard; void composite; void loop;
+    return rest;
 }
 
 /**

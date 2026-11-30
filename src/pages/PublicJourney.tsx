@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Map, { Layer, Marker, Source, type MapRef } from 'react-map-gl/mapbox';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import { BASE_STYLE_URL, applyStandardLook } from '../services/mapStyle';
 import { Check, CirclePause, Clock3, LocateFixed, Navigation, ShieldCheck } from 'lucide-react';
 import { getPublicJourney, type PublicJourney as Journey } from '../services/journeySharingService';
 
@@ -31,7 +32,7 @@ const JourneyMap = ({ journey }: { journey: Journey }) => {
     mapRef.current?.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: 130, bottom: 230, left: 45, right: 45 }, duration: 0, maxZoom: 16 });
   };
   const recenter = () => mapRef.current?.flyTo({ center: current, zoom: 16, duration: 650 });
-  return <div className="relative size-full"><Map ref={mapRef} initialViewState={{ longitude: current[0], latitude: current[1], zoom: 15 }} mapboxAccessToken={MAPBOX_TOKEN} mapStyle="mapbox://styles/mapbox/navigation-night-v1" reuseMaps attributionControl={false} onLoad={fitRoute} style={{ width: '100%', height: '100%' }}>
+  return <div className="relative size-full"><Map ref={mapRef} initialViewState={{ longitude: current[0], latitude: current[1], zoom: 15 }} mapboxAccessToken={MAPBOX_TOKEN} mapStyle={BASE_STYLE_URL} reuseMaps attributionControl={false} onLoad={e => { applyStandardLook(e.target, { night: true, buildings3d: false }); fitRoute(); }} style={{ width: '100%', height: '100%' }}>
     {hasRealRoute && <Source id="shared-route" type="geojson" data={geojson}><Layer id="shared-route-outline" type="line" paint={{ 'line-color': '#090909', 'line-width': 11, 'line-opacity': 0.8 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }}/><Layer id="shared-route-line" type="line" paint={{ 'line-color': routeColor, 'line-width': 7 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }}/></Source>}
     <Marker longitude={destination[0]} latitude={destination[1]}><div className="grid size-10 place-items-center rounded-full bg-white text-[#ff3131] shadow-xl"><ShieldCheck size={22}/></div></Marker>
     <Marker longitude={current[0]} latitude={current[1]}><div className="grid size-11 place-items-center rounded-full border-4 border-white bg-[#ff3131] shadow-[0_0_28px_rgba(255,49,49,.6)]"><Navigation size={20} fill="white"/></div></Marker>

@@ -50,7 +50,7 @@
     "i18next": "^26.0.4",
     "i18next-browser-languagedetector": "^8.2.1",
     "lucide-react": "^0.562.0",
-    "mapbox-gl": "^3.18.1",
+    "mapbox-gl": "^3.36.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-i18next": "^17.0.2",

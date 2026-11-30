@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import Map, { Marker } from 'react-map-gl/mapbox';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import { BASE_STYLE_URL, applyStandardLook } from '../services/mapStyle';
 import { RouteLine, ROUTE_COLORS } from '../components/map/RouteLine';
 import { getTransitOptions, formatDistance, formatDuration, type TransitRoute, type TransitLeg } from '../services/transitRoutingService';
 import { getRoute } from '../services/directionsService';
@@ -169,7 +170,8 @@ export const TransitNavigation: React.FC<TransitNavigationProps> = ({
                             zoom: 14,
                             pitch: 45
                         }}
-                        mapStyle="mapbox://styles/mapbox/navigation-night-v1"
+                        mapStyle={BASE_STYLE_URL}
+                        onLoad={e => applyStandardLook(e.target, { night: true, buildings3d: true })}
                         mapboxAccessToken={MAPBOX_TOKEN}
                         style={{ width: '100%', height: '100%' }}
                         attributionControl={false}

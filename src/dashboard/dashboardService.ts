@@ -177,26 +177,26 @@ export function subscribeToAlerts(cityId: string, onChange: () => void) {
     return () => { supabase.removeChannel(channel); };
 }
 
-/** Mapbox geocoding restricted to the city bbox (search stays inside the city). */
+/**
+ * Búsqueda de lugares dentro de la ciudad. SIN COSTE: no llama a Mapbox
+ * (Geocoding v5/v6 está prohibido por coste). Busca en negocios de nuestra BD
+ * dentro del bbox de la ciudad.
+ */
 export async function geocodeInCity(
     query: string,
     bounds: [number, number, number, number]
 ): Promise<{ name: string; lat: number; lng: number }[]> {
-    const token = import.meta.env.VITE_MAPBOX_TOKEN;
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?` +
-        new URLSearchParams({
-            access_token: token,
-            bbox: bounds.join(','),
-            limit: '5',
-            language: 'es',
-            types: 'address,poi,street'
-        });
-    const res = await fetch(url);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data.features ?? []).map((f: any) => ({
-        name: f.place_name,
-        lng: f.center[0],
-        lat: f.center[1]
-    }));
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const [minLng, minLat, maxLng, maxLat] = bounds;
+    const { data, error } = await supabase
+        .from('business_listings')
+        .select('name, lat, lng')
+        .eq('is_active', true)
+        .ilike('name', `%${q.replace(/[%_]/g, '')}%`)
+        .gte('lat', minLat).lte('lat', maxLat)
+        .gte('lng', minLng).lte('lng', maxLng)
+        .limit(5);
+    if (error) return [];
+    return (data ?? []).map((b: any) => ({ name: b.name, lat: b.lat, lng: b.lng }));
 }
